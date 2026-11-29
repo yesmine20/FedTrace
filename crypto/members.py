@@ -1,8 +1,11 @@
 """Controle d'un enregistrement signe : identite, role, signature (B2)."""
 import json
+from pathlib import Path
 
 
-def load_members(path="members.json"):
+def load_members(path=None):
+    if path is None:
+        path = Path(__file__).resolve().parents[1] / "ledger" / "members.json"
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 

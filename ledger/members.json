@@ -1,33 +1,33 @@
 {
   "clinic_1": {
-    "public_key": "f1b3d0ee8f81a0ae540d636d4f0afae25cdfc92534556b568a74bd3c38b39199",
-    "role": "clinic",
     "allowed_types": [
       "contribution",
       "decision"
-    ]
+    ],
+    "public_key": "bc28ca9d1f847ec0b11d12d46c4173d3ff28f906f0a0703f3ae5c9024ef4d58c",
+    "role": "clinic"
   },
   "clinic_2": {
-    "public_key": "28eedf0a4f4571114ea8ac3b722574efb0fbc8cd9c4615c25816f849e7a599e7",
-    "role": "clinic",
     "allowed_types": [
       "contribution",
       "decision"
-    ]
+    ],
+    "public_key": "cc9d699d662885ef9c1855f47dfb9b3a9e12709ac4c0d713a39c2a1731294abf",
+    "role": "clinic"
   },
   "clinic_3": {
-    "public_key": "c0e6a1b4238693516ba2184db607eb2ec5d740709b9c7a04b389f18f79b65d0f",
-    "role": "clinic",
     "allowed_types": [
       "contribution",
       "decision"
-    ]
+    ],
+    "public_key": "306f264868ca823915580d9bbbaf68ce65b7d145bf836fff4c5ff9f64109c616",
+    "role": "clinic"
   },
   "server": {
-    "public_key": "c3fbd75cc9199c1f3439c11600f3bfe6c154d453547f2662675ee1145058f7a2",
-    "role": "server",
     "allowed_types": [
       "model"
-    ]
+    ],
+    "public_key": "cbf339a81be1274dcb6fbdd1f19b95852d71ffcbbe0a7068c033791fb1a3df24",
+    "role": "server"
   }
 }

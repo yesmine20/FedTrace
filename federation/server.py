@@ -12,15 +12,16 @@ Chaque run est horodaté et isolé dans offchain/runs/<run_id>/ :
       │   └── global_model.npz        # poids globaux après agrégation FedAvg
       └── ...r020/
 
-Un nouveau run n'écrase jamais un run précédent.
-Les crochets on_local_update / on_round_end sont réservés à la Personne B
-(agent d'ancrage blockchain, étapes B2/B4).
+Un nouveau run n'écrase jamais un run précédent. Chaque run possède son
+registre local et sa file de reprise afin que plusieurs expériences restent
+auditées indépendamment.
 """
 import json
 import multiprocessing as mp
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
+from time import perf_counter
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -36,11 +37,12 @@ from federation.model import init_params, loss, predict
 from federation.params_io import save_params, load_params
 from federation.robust import robust_aggregate
 from federation.poisoning import ATTACK_TYPES, validate_attack
+from anchoring.service import AnchoringService, activate, active_service
 
 
 # ---------------------------------------------------------------------------
-# Crochets d'ancrage — Hooks pour la Personne B (B2/B4)
-# NE PAS modifier ces signatures : B les remplace par son agent.
+# Crochets d'ancrage — les contributions sont inscrites avant l'agrégation,
+# puis le modèle et les conditions du round avant qu'il soit certifiable.
 # ---------------------------------------------------------------------------
 def on_local_update(
     run_id: str,
@@ -52,7 +54,13 @@ def on_local_update(
     """Appelé dès réception de la mise à jour locale d'une clinique.
     Paramètres transmis à B pour construire l'enregistrement 'contribution'.
     """
-    pass
+    service = active_service()
+    if service is not None:
+        if not service.anchor_contributions:
+            print(f"  contribution {cid} : non ancrée (mode modèles seuls)")
+            return
+        tx = service.anchor_contribution(cid, round_idx, update_path, n_samples)
+        print(f"  ancrage contribution {cid} : {tx[:16] + '…' if tx else 'mise en file'}")
 
 
 def on_round_end(
@@ -64,11 +72,30 @@ def on_round_end(
     strategy: str,
     retained: list,
     discarded: list,
+    strategy_params: dict | None = None,
 ) -> None:
     """Appelé après agrégation et évaluation du modèle global.
     Paramètres transmis à B pour construire l'enregistrement 'model'.
     """
-    pass
+    service = active_service()
+    if service is not None:
+        params = load_params(global_path)
+        if round_idx == 0:
+            tx = service.anchor_initial_model(params, metrics)
+            if not tx:
+                raise RuntimeError("Le modèle initial n'est pas ancré; arrêt avant tout entraînement.")
+        else:
+            clinics = sorted(set(retained) | {item["clinic_id"] for item in discarded})
+            tx = service.anchor_model(
+                round_idx, global_path, metrics, strategy, retained, discarded, clinics,
+                strategy_params=strategy_params,
+            )
+            if not tx:
+                raise RuntimeError(
+                    f"Modèle de r{round_idx:03d} non certifié; arrêt avant le round suivant. "
+                    f"File persistante : {service.queue_path}"
+                )
+        print(f"  ancrage modèle r{round_idx:03d} : {tx[:16]}…")
 
 
 # ---------------------------------------------------------------------------
@@ -116,7 +143,7 @@ def aggregate_robust_median(updates: list[dict], tau: float) -> dict:
 def _make_run_dir(strategy: str, tau: float | None, n_rounds: int,
                   lr: float, local_epochs: int, l2: float, seed: int,
                   attack: dict, start_round: int,
-                  initial_model: str | None) -> tuple[str, Path]:
+                  initial_model: str | None, anchor_mode: str) -> tuple[str, Path]:
     """Crée offchain/runs/<timestamp>_<strategy>/ et écrit run_meta.json.
 
     Retourne (run_id, run_dir).
@@ -139,6 +166,7 @@ def _make_run_dir(strategy: str, tau: float | None, n_rounds: int,
         "attack": attack,
         "start_round": start_round,
         "initial_model": initial_model,
+        "anchor_mode": anchor_mode,
         "hyperparameters": {
             "n_rounds": n_rounds,
             "lr": lr,
@@ -167,6 +195,9 @@ def run_federation(
     attack: dict | None = None,
     initial_model: str | None = None,
     start_round: int = 1,
+    anchor: bool = True,
+    anchor_contributions: bool = True,
+    update_latest_history: bool = True,
 ) -> str:
     """Lance une fédération complète et retourne le run_id créé.
 
@@ -192,6 +223,11 @@ def run_federation(
             raise FileNotFoundError(f"Modèle initial introuvable : {checkpoint_path}")
     elif start_round != 1:
         raise ValueError("Pour démarrer après r1, fournissez --initial-model.")
+    if anchor and checkpoint_path is not None:
+        raise ValueError(
+            "L'ancrage d'un run repris sur checkpoint exige que son modèle parent soit déjà certifié. "
+            "Utilisez --no-anchor pour une expérience hors registre."
+        )
 
     attack_cfg = validate_attack(attack)
     if attack_cfg["type"] != "none":
@@ -200,10 +236,20 @@ def run_federation(
             raise ValueError(f"Clinique ciblée absente des données : {attack_cfg['clinic_id']}")
 
     # --- Création du dossier de run isolé ---
+    anchor_mode = "none" if not anchor else ("full" if anchor_contributions else "models_only")
     run_id, run_dir = _make_run_dir(
         strategy, tau, n_rounds, lr, local_epochs, l2, seed, attack_cfg,
-        start_round, str(checkpoint_path) if checkpoint_path else None,
+        start_round, str(checkpoint_path) if checkpoint_path else None, anchor_mode,
     )
+    anchor_service = AnchoringService(run_id, anchor_contributions=anchor_contributions) if anchor else None
+    activate(anchor_service)
+    if anchor_service is not None:
+        meta_path = run_dir / "run_meta.json"
+        run_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        run_meta["registry"] = str(anchor_service.ledger_path.relative_to(PROJECT_ROOT))
+        run_meta["anchor_queue"] = str(anchor_service.queue_path.relative_to(PROJECT_ROOT))
+        run_meta["anchor_backend"] = "local_jsonl"
+        meta_path.write_text(json.dumps(run_meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("=" * 72)
     print(f"  FedTrace — Run : {run_id}")
@@ -304,7 +350,14 @@ def run_federation(
             "means": dict(zip(cols, global_mu.tolist())),
             "stds": dict(zip(cols, global_sd.tolist())),
             "n_samples_train": int(total_n),
+            "feature_columns": cols,
+            "classes": classes,
         }
+        (run_dir / "preprocess.json").write_text(
+            json.dumps(preprocess_data, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        if anchor_service is not None:
+            anchor_service.set_preprocessing(preprocess_data)
         (PROJECT_ROOT / "data" / "preprocess.json").write_text(
             json.dumps(preprocess_data, indent=2), encoding="utf-8"
         )
@@ -330,7 +383,8 @@ def run_federation(
         initial_label = "checkpoint sain" if checkpoint_path else "modèle initial"
         print(f"[r{initial_round:03d}] {initial_label}  | Perte : {loss0:.4f} | acc6 : {m0['accuracy_6']:.3f} | accN : {m0['accuracy_normal']:.3f}")
         if checkpoint_path is None:
-            on_round_end(run_id, 0, "", str(r0_path), m0, strategy="init", retained=[], discarded=[])
+            on_round_end(run_id, 0, "", str(r0_path), {**m0, "loss": loss0},
+                         strategy="init", retained=[], discarded=[], strategy_params={})
 
         # ----------------------------------------------------------------
         # Boucle des rounds
@@ -346,6 +400,7 @@ def run_federation(
         print("-" * col_w)
 
         for r in range(start_round, n_rounds + 1):
+            round_started = perf_counter()
             rid = round_id(r)
             round_dir = run_dir / rid
             round_dir.mkdir(exist_ok=True)
@@ -358,6 +413,7 @@ def run_federation(
 
             # b) Réception des mises à jour locales
             updates: list[dict] = []
+            contribution_anchor_seconds = 0.0
             for k in range(1, n_clinics + 1):
                 cid = clinic_id(k)
                 resp = pipes[cid].recv()
@@ -365,8 +421,15 @@ def run_federation(
                     raise RuntimeError(f"Erreur dans le processus {cid} : {resp[2]}")
                 _, _, out_path, n_samples = resp
                 # Crochet B : ancrage de la contribution
+                anchor_started = perf_counter()
                 on_local_update(run_id, cid, r, out_path, n_samples)
+                contribution_anchor_seconds += perf_counter() - anchor_started
                 updates.append({"clinic_id": cid, "path": out_path, "n_samples": n_samples})
+
+            if anchor_service is not None:
+                ensure_started = perf_counter()
+                anchor_service.ensure_round_contributions(r, [u["clinic_id"] for u in updates])
+                contribution_anchor_seconds += perf_counter() - ensure_started
 
             # c) Agrégation selon la stratégie choisie
             distances: dict = {}
@@ -395,15 +458,6 @@ def run_federation(
             round_loss = loss(new_params, xt, yt, l2=0.0)
 
             discarded_ids = [d["clinic_id"] for d in discarded] if discarded else []
-            history.append({
-                "round": r,
-                "strategy": strategy,
-                "loss": round_loss,
-                "retained": retained,
-                "discarded": discarded,
-                "distances": distances,
-                **m,
-            })
             print(
                 f"{rid:<8}{round_loss:>12.4f}{m['accuracy_6']:>14.3f}"
                 f"{m['accuracy_normal']:>18.3f}{str(discarded_ids):>12}"
@@ -411,8 +465,27 @@ def run_federation(
 
             # Crochet B : ancrage du modèle global
             parent_rid = round_id(r - 1)
-            on_round_end(run_id, r, parent_rid, str(current_global_path), m,
-                         strategy=strategy, retained=retained, discarded=discarded)
+            model_metrics = {
+                **m, "loss": round_loss,
+                "contribution_anchor_ms": contribution_anchor_seconds * 1000,
+            }
+            model_anchor_started = perf_counter()
+            on_round_end(run_id, r, parent_rid, str(current_global_path), model_metrics,
+                         strategy=strategy, retained=retained, discarded=discarded,
+                         strategy_params={"tau": tau} if strategy == "robust_median" else {})
+            model_anchor_seconds = perf_counter() - model_anchor_started if anchor else 0.0
+            history.append({
+                "round": r,
+                "strategy": strategy,
+                "loss": round_loss,
+                "retained": retained,
+                "discarded": discarded,
+                "distances": distances,
+                "contribution_anchor_ms": contribution_anchor_seconds * 1000,
+                "model_anchor_ms": model_anchor_seconds * 1000,
+                "round_wall_ms": (perf_counter() - round_started) * 1000,
+                **m,
+            })
 
         # ----------------------------------------------------------------
         # Fin du run : sauvegarde de l'historique dans le dossier du run
@@ -422,16 +495,20 @@ def run_federation(
         history_path.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
 
         # Lien symbolique measures/latest_history.json -> run courant (optionnel, Windows)
-        latest = PROJECT_ROOT / "measures" / "federation_history.json"
-        latest.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
+        if update_latest_history:
+            latest = PROJECT_ROOT / "measures" / "federation_history.json"
+            latest.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
 
         m_final = history[-1]
-        print(f"\n✓ Run '{run_id}' terminé.")
+        print(f"\n[OK] Run '{run_id}' terminé.")
         print(f"  Round final : acc6 = {m_final['accuracy_6']:.3f} | accN = {m_final['accuracy_normal']:.3f}")
         print(f"  Historique  : offchain/runs/{run_id}/history.json")
         return run_id
 
     finally:
+        activate(None)
+        if anchor_service is not None:
+            anchor_service.close()
         # Arrêt propre de tous les processus clients
         for cid, conn in pipes.items():
             try:
@@ -479,7 +556,7 @@ if __name__ == "__main__":
         "--tau",
         type=float,
         default=config.get("tau"),
-        help="Seuil τ pour robust_median (ex: 1.3)",
+        help="Seuil de filtrage pour robust_median (ex: 1.3)",
     )
     parser.add_argument(
         "--attack-type",
@@ -503,7 +580,19 @@ if __name__ == "__main__":
         "--attack-strength", type=float, default=10.0,
         help="Force : k pour inversion, multiplicateur RMS pour bruit, fraction pour label_flip",
     )
+    anchor_group = parser.add_mutually_exclusive_group()
+    anchor_group.add_argument(
+        "--anchor-models-only", action="store_true",
+        help="Ancre les modèles et leurs métriques sans écrire les contributions (référence expérimentale)",
+    )
+    anchor_group.add_argument(
+        "--no-anchor", action="store_true",
+        help="Exécute une expérience sans aucun ancrage",
+    )
+    parser.add_argument("--no-update-latest-history", action="store_true",
+                        help="ne modifie pas measures/federation_history.json")
     args = parser.parse_args()
+    no_anchor = args.no_anchor or (not bool(config.get("anchor", True)) and not args.anchor_models_only)
 
     run_federation(
         n_rounds=args.rounds,
@@ -522,4 +611,7 @@ if __name__ == "__main__":
         },
         initial_model=args.initial_model,
         start_round=args.start_round,
+        anchor=not no_anchor,
+        anchor_contributions=not args.anchor_models_only,
+        update_latest_history=not args.no_update_latest_history,
     )

@@ -27,9 +27,17 @@ class AnchorQueue:
 
     def enqueue(self, idem_key, kind, round_index, record):
         """Ajoute un ancrage. Retourne False si la cle existe deja (pas de doublon)."""
+        encoded = json.dumps(record, sort_keys=True, ensure_ascii=False)
+        existing = self.db.execute(
+            "SELECT record FROM anchors WHERE idem_key=?", (idem_key,)
+        ).fetchone()
+        if existing is not None:
+            if existing[0] != encoded:
+                raise ValueError(f"Conflit d'idempotence dans la file pour {idem_key}.")
+            return False
         cur = self.db.execute(
-            "INSERT OR IGNORE INTO anchors (idem_key, kind, round_index, record) VALUES (?,?,?,?)",
-            (idem_key, kind, round_index, json.dumps(record, sort_keys=True)),
+            "INSERT INTO anchors (idem_key, kind, round_index, record) VALUES (?,?,?,?)",
+            (idem_key, kind, round_index, encoded),
         )
         self.db.commit()
         return cur.rowcount == 1
@@ -78,6 +86,16 @@ class AnchorQueue:
     def counts(self):
         return dict(self.db.execute("SELECT status, COUNT(*) FROM anchors GROUP BY status").fetchall())
 
+    def get(self, idem_key):
+        row = self.db.execute(
+            "SELECT kind, round_index, record, status, attempts, last_error "
+            "FROM anchors WHERE idem_key=?", (idem_key,)
+        ).fetchone()
+        if row is None:
+            return None
+        return {"kind": row[0], "round_index": row[1], "record": json.loads(row[2]),
+                "status": row[3], "attempts": row[4], "last_error": row[5]}
+
     def close(self):
         self.db.close()
 
@@ -88,3 +106,12 @@ class AnchorQueue:
             ("rejected: " + str(reason), idem_key),
         )
         self.db.commit()
+
+    def retry_exhausted(self):
+        """Remet en attente les échecs transitoires après intervention opérateur."""
+        cur = self.db.execute(
+            "UPDATE anchors SET status='pending', attempts=0, next_try=0, last_error=NULL "
+            "WHERE status='failed' AND last_error NOT LIKE 'rejected:%'"
+        )
+        self.db.commit()
+        return cur.rowcount

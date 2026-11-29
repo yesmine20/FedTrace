@@ -13,6 +13,15 @@
     "n_samples": {"type": "integer", "minimum": 1},
     "update_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "base_model_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "privacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mechanism": {"enum": ["none", "differential_privacy"]},
+        "epsilon": {"type": "number", "exclusiveMinimum": 0},
+        "delta": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
     "signer": {"type": "string"},
     "timestamp": {"type": "string", "format": "date-time"},
     "signature": {"type": "string", "pattern": "^[0-9a-f]{128}$"}

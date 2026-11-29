@@ -78,6 +78,8 @@ class LocalLedger:
                  members: dict | str | Path | None = None):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._verified_blocks: list[dict] | None = None
+        self._verified_stamp: tuple[int, int, int] | None = None
         if members is None:
             self.members = load_members(MEMBERS_FILE)
         elif isinstance(members, (str, Path)):
@@ -194,8 +196,21 @@ class LocalLedger:
             if model is None or model["model_hash"] != record["model_hash"]:
                 raise LedgerError("La décision référence un modèle non ancré ou une empreinte incorrecte.")
 
-    def _read_blocks(self) -> list[dict]:
+    def _file_stamp(self) -> tuple[int, int, int] | None:
+        try:
+            stat = self.path.stat()
+        except FileNotFoundError:
+            return None
+        return stat.st_size, stat.st_mtime_ns, getattr(stat, "st_ino", 0)
+
+    def _read_blocks(self, *, use_cache: bool = False) -> list[dict]:
+        stamp = self._file_stamp()
+        if (use_cache and self._verified_blocks is not None
+                and stamp == self._verified_stamp):
+            return self._verified_blocks
         if not self.path.exists():
+            if use_cache:
+                self._verified_blocks, self._verified_stamp = [], None
             return []
         blocks, previous_hash = [], ""
         try:
@@ -237,6 +252,8 @@ class LocalLedger:
             except LedgerError as exc:
                 raise LedgerError(str(exc), block["index"]) from exc
             earlier.append(record)
+        self._verified_blocks = blocks
+        self._verified_stamp = self._file_stamp()
         return blocks
 
     def verify_chain(self) -> ChainVerification:
@@ -251,7 +268,7 @@ class LocalLedger:
         self._validate_record(record)
         # CORRECTION : une seule lecture de la chaîne (avant : jusqu'à trois),
         # donc un état cohérent et un coût qui ne triple plus.
-        blocks = self._read_blocks()
+        blocks = self._read_blocks(use_cache=True)
         records = [self._record_from_block(block) for block in blocks]
         key_value = record[key_field]
         existing = self._first(records, record_type, key_field, key_value)
@@ -277,6 +294,8 @@ class LocalLedger:
             stream.write(_json_bytes(block).decode("utf-8") + "\n")
             stream.flush()
             os.fsync(stream.fileno())  # CORRECTION : force l'écriture sur le disque
+        self._verified_blocks = [*blocks, block]
+        self._verified_stamp = self._file_stamp()
         return block["block_hash"]
 
     # Les trois opérations d'ancrage retournent le block_hash (identifiant de transaction).
