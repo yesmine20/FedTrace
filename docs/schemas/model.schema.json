@@ -38,6 +38,11 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "preprocess_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "empreinte canonique du contrat de prétraitement hors chaîne"
+    },
     "strategy": {
       "enum": [
         "init",
@@ -45,6 +50,10 @@
         "robust_median",
         "trimmed_mean"
       ]
+    },
+    "strategy_params": {
+      "type": "object",
+      "additionalProperties": {"type": ["number", "integer", "string", "boolean"]}
     },
     "contributions": {
       "type": "array",

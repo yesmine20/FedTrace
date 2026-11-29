@@ -69,11 +69,19 @@ Le seuil de 0,02 est du même ordre que l'écart entre graines (environ 0,01) : 
 - Observation non expliquée : la clinique 1 seule (0,343) fait mieux que le modèle sur les 3 cliniques réunies (0,296).
 - Les références utilisent la régression logistique de scikit-learn, pas le modèle du projet. Elles donnent un ordre de grandeur, pas la valeur exacte.
 
-## 8. À faire quand A livre son modèle et son serveur (A1)
-1. Recalculer la référence centralisée et les références locales avec **le modèle de A**, pour comparer le même modèle des deux côtés.
-2. Lancer 20 rounds avec 3 cliniques honnêtes et comparer moyenne pondérée, médiane et moyenne tronquée à ces références.
-3. Tracer chaque mesure par round, avec 5 graines.
-4. Mettre à jour les tableaux 4 et 6 de ce document avec les nouvelles valeurs.
+## 8. Évaluation du modèle fédéré
+
+Le serveur fédéré est maintenant présent. Le script de campagne lance les trois configurations pour chaque graine avec les mêmes rounds et paramètres. Le tableau de référence centralisé/local ci-dessus reste indicatif : le modèle et l'optimiseur ne sont pas identiques à ceux de la fédération.
+
+```powershell
+python -m measures.experiment_suite --seeds 0 1 2 3 4 --rounds 20 --strategy fedavg
+```
+
+La campagne conserve ses journaux et identifiants dans `offchain/runs/`, écrit `measures/comparaison.json` et ne remplace pas le fichier d'historique courant. Les graines, le nombre de rounds et la stratégie sont modifiables par options.
+
+Les commandes du serveur acceptent `--no-anchor` (fédération seule), `--anchor-models-only` (modèles et métriques seulement) et le mode complet par défaut (contributions, modèles et porte de certification). Les métriques et poids fédérés doivent rester comparables entre les trois modes pour une même graine.
+
+Le mode « modèles seuls » omet volontairement les écritures et les identifiants de contributions. Il sert à estimer le coût d'ancrer les modèles; sa provenance clinique est incomplète et l'interface le signale.
 
 ## 9. Reproduire les résultats
 ```
@@ -82,3 +90,41 @@ python measures/baselines.py
 python -m pytest -q tests
 ```
 Résultat attendu des tests : tous passent (`tests/test_data_split.py` et `tests/test_evaluation.py`).
+
+## 10. Mesures du registre et de la provenance
+
+Pour un run ancré, mesurer le volume et le temps de lecture de la provenance avec :
+
+```powershell
+python -m measures.ledger_metrics ledger/runs/<run_id>.jsonl
+```
+
+La sortie fournit la taille du registre, le nombre et la taille moyenne des blocs, la profondeur de provenance et son temps de reconstruction sur cette machine. Comparer des runs séparés pour les configurations suivantes :
+
+| Configuration | Commande | Ce qu'elle mesure |
+|---|---|---|
+| Fédération seule | `python -m federation.server --no-anchor --seed 0` | Temps et métriques sans écriture au registre |
+| Modèles ancrés | `python -m federation.server --anchor-models-only --seed 0` | Coût d'ancrage des modèles et métriques uniquement |
+| Contributions et porte | `python -m federation.server --seed 0` | Chaîne complète locale, avant tout diagnostic |
+
+Chaque commande crée un `run_id` distinct. Pour construire un résumé à partir de runs lancés manuellement, fournir leurs identifiants :
+
+```powershell
+python -m measures.compare_configurations `
+  --none <run_sans_ancrage_seed0> <run_sans_ancrage_seed1> <run_sans_ancrage_seed2> <run_sans_ancrage_seed3> <run_sans_ancrage_seed4> `
+  --models <run_modeles_seed0> <run_modeles_seed1> <run_modeles_seed2> <run_modeles_seed3> <run_modeles_seed4> `
+  --full <run_complet_seed0> <run_complet_seed1> <run_complet_seed2> <run_complet_seed3> <run_complet_seed4> `
+  --output measures/comparaison.json
+```
+
+Le rapport calcule moyenne et écart-type des métriques finales, du temps moyen par round et du volume du registre. Chaque historique expose aussi `contribution_anchor_ms`, `model_anchor_ms` et `round_wall_ms`; les mesures de latence locale incluent l'écriture disque et ne prédisent pas le coût d'un réseau blockchain. Préciser le nombre de rounds, le nombre de cliniques, la taille du modèle et l'état du poste avec les résultats. Aucune valeur n'est annoncée avant l'exécution de ces commandes.
+
+## 11. Campagne exécutée le 27 novembre 2026
+
+La campagne a été exécutée sur trois cliniques, 20 rounds, FedAvg, 5 époques locales, `lr=0.1`, `l2=0.1`, avec les graines 0 à 4. Les empreintes de modèle et métriques sont identiques entre les trois modes pour chaque graine : le registre ne change donc pas l'entraînement. La dispersion de précision est nulle dans cette campagne honnête, car le chemin FedAvg est déterministe pour ces données et paramètres; ces cinq runs ne démontrent pas une variabilité statistique.
+
+La précision finale moyenne vaut `accuracy_6 = 0.3097 ± 0.0000` et `accuracy_normal = 0.9964 ± 0.0000` dans chaque mode. Le temps moyen par round observé était de 40.8 ms sans ancrage, 64.2 ms avec ancrage des seuls modèles et 126.4 ms en mode complet. Les fichiers de registre moyens étaient respectivement absents, 19.7 kB et 66.9 kB. En mode complet, l'ancrage des contributions a pris en moyenne 69.9 ms par round et celui du modèle 24.7 ms.
+
+Sur cette machine et ce registre local, le mode complet a donc ajouté environ 85.6 ms par round par rapport à la fédération seule; ce coût n'est pas négligeable pour ce petit modèle. Il comprend la signature, la validation locale, les écritures durables et la chaîne JSONL. Il ne mesure pas une blockchain réseau. Les cinq registres complets ont chacun passé la vérification de chaîne; chacun contient 21 modèles et 60 contributions. Les modèles des deux modes ancrés lient aussi leur empreinte au contrat de prétraitement hors chaîne.
+
+Le rapport détaillé, les identifiants des 15 runs et les mesures par graine sont conservés dans `measures/comparaison.json`; les historiques et journaux par exécution se trouvent sous `offchain/runs/`.
