@@ -1,0 +1,22 @@
+{
+  "run_id": "20261114_235024_109834_robust_median_tau1.5_label_flip_clinic_3_r1",
+  "started_at": "2026-11-14T22:50:24.110830+00:00",
+  "strategy": "robust_median",
+  "tau": 1.5,
+  "attack": {
+    "type": "label_flip",
+    "clinic_id": "clinic_3",
+    "start_round": 1,
+    "end_round": null,
+    "strength": 1.0
+  },
+  "start_round": 1,
+  "initial_model": null,
+  "hyperparameters": {
+    "n_rounds": 20,
+    "lr": 0.1,
+    "local_epochs": 5,
+    "l2": 0.1,
+    "seed": 42
+  }
+}
