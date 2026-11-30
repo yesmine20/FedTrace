@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from anchoring.agent import AnchorAgent
-from anchoring.factory import make_local_registry
+from anchoring.fabric_registry import FabricAgentAdapter
+from anchoring.factory import make_fabric_registry, make_local_registry
 from anchoring.queue import AnchorQueue
 from crypto.signing import sign
 from fingerprint import model_hash, preprocessing_hash, update_hash
@@ -32,14 +33,29 @@ class AnchoringService:
     """Une file durable et un registre isolés par run de fédération."""
 
     def __init__(self, run_id: str, ledger_path: str | Path | None = None,
-                 anchor_contributions: bool = True):
+                 anchor_contributions: bool = True, backend: str = "local",
+                 fabric_url: str = "http://localhost:3001"):
         if ledger_path is None:
             ledger_path = ROOT / "ledger" / "runs" / f"{run_id}.jsonl"
         self.ledger_path = Path(ledger_path)
+        self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
         self.queue_path = self.ledger_path.with_suffix(".queue.db")
-        self.ledger = LocalLedger(self.ledger_path, MEMBERS)
         self.queue = AnchorQueue(self.queue_path)
-        self.agent = AnchorAgent(self.queue, make_local_registry(self.ledger))
+        self.backend = backend
+        self.fabric_url = fabric_url
+
+        if backend == "fabric":
+            self.ledger = None
+            self.registry = make_fabric_registry(fabric_url)
+            agent_registry = FabricAgentAdapter(self.registry)
+        elif backend == "local":
+            self.ledger = LocalLedger(self.ledger_path, MEMBERS)
+            self.registry = make_local_registry(self.ledger)
+            agent_registry = self.registry
+        else:
+            raise ValueError(f"Backend inconnu : {backend}")
+
+        self.agent = AnchorAgent(self.queue, agent_registry)
         self.run_id = run_id
         self.anchor_contributions = anchor_contributions
         self.preprocess_hash: str | None = None
@@ -65,6 +81,30 @@ class AnchoringService:
         return self._transaction_for(key, record)
 
     def _transaction_for(self, key: str, record: dict) -> str:
+        if self.backend == "fabric":
+            kind = record.get("record_type", "")
+            bkey = (
+                record.get("contribution_id")
+                or record.get("round_id")
+                or record.get("decision_id")
+                or ""
+            )
+            tx = self.registry.tx_hashes.get((kind, bkey))
+            if tx:
+                return tx
+            if bkey:
+                for block in self.registry.get_history(bkey):
+                    rec = block.get("record", {})
+                    if rec.get("record_type") == kind and block.get("block_hash"):
+                        if kind == "model" and rec.get("model_hash") != record.get("model_hash"):
+                            continue
+                        if kind == "contribution" and rec.get("update_hash") != record.get("update_hash"):
+                            continue
+                        return block["block_hash"]
+            if self.registry.last_block_hash:
+                return self.registry.last_block_hash
+            raise RuntimeError(f"Transaction Fabric introuvable après ancrage : {key}")
+
         blocks = self.ledger._read_blocks(use_cache=True)
         for block in blocks:
             anchored = self.ledger._record_from_block(block)

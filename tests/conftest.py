@@ -6,10 +6,13 @@ inchangés.
 """
 
 import json
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
 
-from matplotlib import lines
 import pytest
 
+from anchoring.fabric_registry import FabricRegistryAdapter
 from crypto.signing import generate_keypair
 from ledger import LocalLedger
 
@@ -51,3 +54,22 @@ def tamper_block():
             stream.write("\n".join(lines) + "\n")
 
     return tamper
+
+
+@pytest.fixture
+def fabric_registry_world():
+    root = Path(__file__).resolve().parents[1]
+    base_url = "http://localhost:3001"
+    key_paths = {name: root / "secrets" / f"{name}.key" for name in ("clinic_1", "clinic_2", "clinic_3", "server")}
+    if not all(p.is_file() for p in key_paths.values()):
+        pytest.skip("Clés absentes dans secrets/ (python -m crypto.make_keys)")
+
+    try:
+        with urlopen(f"{base_url}/health", timeout=2):
+            pass
+    except (URLError, TimeoutError, OSError):
+        pytest.skip("Serveur Fabric indisponible sur http://localhost:3001")
+
+    keys = {name: p.read_text(encoding="utf-8").strip() for name, p in key_paths.items()}
+    registry = FabricRegistryAdapter(base_url=base_url)
+    return {"registry": registry, "keys": keys}

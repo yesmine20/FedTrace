@@ -2,21 +2,23 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 
+from anchoring.factory import make_fabric_registry
+from anchoring.queue import AnchorQueue
+from anchoring.service import AnchoringService
 from crypto.pseudonyms import case_pseudo, load_key
 from crypto.signing import sign
-from fingerprint import (explanation_hash, load_explanation, model_hash,
-                         preprocessing_hash, save_explanation)
 from federation.model import predict_proba
 from federation.params_io import load_params
+from fingerprint import (explanation_hash, load_explanation, model_hash,
+                         preprocessing_hash, save_explanation)
 from ledger.local import LocalLedger
-from anchoring.service import AnchoringService
-
 
 ROOT = Path(__file__).resolve().parents[1]
 MEMBERS = ROOT / "ledger" / "members.json"
@@ -40,25 +42,256 @@ def _signed(payload: dict, signer: str) -> dict:
     return record
 
 
+def _normalize_block_record(block: dict) -> dict:
+    if isinstance(block.get("record"), dict):
+        rec = dict(block["record"])
+        if "signer" in block and "signer" not in rec:
+            rec["signer"] = block["signer"]
+        if "signature" in block and "signature" not in rec:
+            rec["signature"] = block["signature"]
+        return rec
+    return block
+
+
 class AuditService:
-    def __init__(self, run_id: str, ledger_path: str | Path | None = None):
+    def __init__(
+        self,
+        run_id: str,
+        ledger_path: str | Path | None = None,
+        backend: str | None = None,
+        fabric_url: str | None = None,
+    ):
         self.run_id = run_id
         self.run_dir = ROOT / "offchain" / "runs" / run_id
         self.ledger_path = Path(ledger_path) if ledger_path else ROOT / "ledger" / "runs" / f"{run_id}.jsonl"
-        if not self.ledger_path.is_file():
-            raise FileNotFoundError(f"Registre du run absent : {self.ledger_path}")
-        self.ledger = LocalLedger(self.ledger_path, MEMBERS)
+        self.queue_path = self.ledger_path.with_suffix(".queue.db")
+
+        meta_path = self.run_dir / "run_meta.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+        config_path = ROOT / "config.json"
+        config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.is_file() else {}
+
+        if backend is not None:
+            resolved_backend = backend
+        elif meta.get("anchor_backend") == "fabric":
+            resolved_backend = "fabric"
+        elif meta.get("anchor_backend") in ("local", "local_jsonl") or self.ledger_path.is_file():
+            resolved_backend = "local"
+        else:
+            resolved_backend = os.environ.get("FEDTRACE_BACKEND") or config.get("anchor_backend", "local")
+
+        if resolved_backend not in ("local", "fabric"):
+            raise ValueError(f"Backend inconnu : {resolved_backend}")
+
+        self.backend = resolved_backend
+        self.fabric_url = (
+            fabric_url
+            or meta.get("fabric_url")
+            or os.environ.get("FEDTRACE_FABRIC_URL")
+            or config.get("fabric_url", "http://localhost:3001")
+        )
+
+        if self.backend == "local":
+            if not self.ledger_path.is_file():
+                raise FileNotFoundError(f"Registre du run absent : {self.ledger_path}")
+            self.ledger = LocalLedger(self.ledger_path, MEMBERS)
+            self.registry = self.ledger
+        else:
+            self.ledger = None
+            self.registry = make_fabric_registry(self.fabric_url)
+
+    def _is_model_pending_in_queue(self, round_name: str) -> bool:
+        if not round_name or not self.queue_path.is_file():
+            return False
+        queue = AnchorQueue(self.queue_path)
+        try:
+            state = queue.get(f"model:{round_name}")
+            return state is not None and state["status"] != "done"
+        finally:
+            queue.close()
+
+    def _latest_certified_provenance(self) -> dict | None:
+        if not self.run_dir.is_dir():
+            return None
+        round_dirs = [
+            p for p in self.run_dir.iterdir()
+            if p.is_dir() and p.name.startswith("r") and p.name[1:].isdigit()
+            and (p / "global_model.npz").is_file()
+        ]
+        round_dirs.sort(key=lambda p: int(p.name[1:]), reverse=True)
+        for rdir in round_dirs:
+            params = load_params(rdir / "global_model.npz")
+            digest = model_hash(params)
+            if self.registry.verify_model(digest) == "certified":
+                return self.registry.get_provenance(digest)
+        return None
+
+    def verify_chain(self):
+        return self.registry.verify_chain()
 
     def models(self) -> list[dict]:
-        return [self.ledger._record_from_block(b) for b in self.ledger._read_blocks()
-                if b["record"].get("record_type") == "model"]
+        if self.backend == "local":
+            return [
+                self.ledger._record_from_block(b)
+                for b in self.ledger._read_blocks()
+                if b["record"].get("record_type") == "model"
+            ]
+        prov = self._latest_certified_provenance()
+        if not prov:
+            return []
+        rounds = prov.get("rounds", [])
+        return [
+            lvl["model"]
+            for lvl in reversed(rounds)
+            if isinstance(lvl, dict) and isinstance(lvl.get("model"), dict)
+        ]
+
+    def audit_overview(self) -> dict:
+        """Retourne les modèles, contributions, décisions et hashes de transaction du run."""
+        if self.backend == "local":
+            blocks = self.ledger._read_blocks()
+            records = [self.ledger._record_from_block(b) for b in blocks]
+            models = [r for r in records if r["record_type"] == "model"]
+            contributions = [r for r in records if r["record_type"] == "contribution"]
+            decisions = [r for r in records if r["record_type"] == "decision"]
+            model_tx = {
+                b["record"]["round_id"]: b["block_hash"]
+                for b in blocks if b["record"].get("record_type") == "model"
+            }
+            contrib_tx = {
+                b["record"]["contribution_id"]: b["block_hash"]
+                for b in blocks if b["record"].get("record_type") == "contribution"
+            }
+            return {
+                "tx_count": len(blocks),
+                "models": models,
+                "contributions": contributions,
+                "decisions": decisions,
+                "model_tx": model_tx,
+                "contrib_tx": contrib_tx,
+            }
+
+        prov = self._latest_certified_provenance()
+        rounds = list(reversed(prov.get("rounds", []))) if prov else []
+        models = [lvl["model"] for lvl in rounds if isinstance(lvl, dict) and lvl.get("model")]
+        contributions = [
+            c for lvl in rounds if isinstance(lvl, dict)
+            for c in lvl.get("contributions", []) if c
+        ]
+
+        model_tx = {}
+        for m in models:
+            tx = "—"
+            try:
+                for b in self.registry.get_history(m["round_id"]):
+                    rec = _normalize_block_record(b)
+                    if rec.get("record_type") == "model" and rec.get("model_hash") == m["model_hash"]:
+                        tx = b.get("block_hash", "—")
+                        break
+            except Exception:
+                pass
+            model_tx[m["round_id"]] = tx
+
+        contrib_tx = {}
+        for c in contributions:
+            tx = "—"
+            try:
+                for b in self.registry.get_history(c["contribution_id"]):
+                    rec = _normalize_block_record(b)
+                    if rec.get("record_type") == "contribution" and rec.get("update_hash") == c["update_hash"]:
+                        tx = b.get("block_hash", "—")
+                        break
+            except Exception:
+                pass
+            contrib_tx[c["contribution_id"]] = tx
+
+        decisions = []
+        dec_dir = self.run_dir / "decisions"
+        if dec_dir.is_dir():
+            for sidecar_path in sorted(dec_dir.glob("*.json")):
+                sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+                dec_id = sidecar.get("decision_id")
+                if not dec_id:
+                    continue
+                rec = self._get_decision_record(dec_id)
+                if rec is not None:
+                    decisions.append(rec)
+
+        return {
+            "tx_count": len(models) + len(contributions) + len(decisions),
+            "models": models,
+            "contributions": contributions,
+            "decisions": decisions,
+            "model_tx": model_tx,
+            "contrib_tx": contrib_tx,
+        }
 
     def certify(self, params: dict) -> dict:
+        """Vérifie la certification du modèle sur le registre actif (local ou Fabric)."""
         digest = model_hash(params)
-        model = next((item for item in self.models() if item["model_hash"] == digest), None)
-        if model is None:
-            raise CertificationError(f"Modèle inconnu : {digest}")
-        return model
+
+        if self.backend == "local":
+            model = next((item for item in self.models() if item["model_hash"] == digest), None)
+            if model is None:
+                raise CertificationError(f"Modèle inconnu : {digest}")
+            if self._is_model_pending_in_queue(model["round_id"]):
+                raise CertificationError(f"Modèle encore en file d'ancrage : {model['round_id']}")
+            return model
+
+        try:
+            status = self.registry.verify_model(digest)
+        except Exception as exc:
+            raise CertificationError(
+                f"Impossible de vérifier le modèle sur Fabric : {exc}"
+            ) from exc
+
+        if status != "certified":
+            raise CertificationError(
+                f"Modèle non certifié sur Fabric : {digest} (statut : {status})"
+            )
+
+        provenance = self.registry.get_provenance(digest)
+        model_record = None
+
+        if isinstance(provenance, dict) and isinstance(provenance.get("rounds"), list):
+            for entry in provenance["rounds"]:
+                candidate = entry.get("model") if isinstance(entry, dict) else None
+                if (
+                    isinstance(candidate, dict)
+                    and candidate.get("record_type") == "model"
+                    and candidate.get("model_hash") == digest
+                ):
+                    model_record = candidate
+                    break
+        else:
+            records = (
+                provenance.get("records", provenance.get("provenance", []))
+                if isinstance(provenance, dict)
+                else provenance
+            )
+            if isinstance(records, dict):
+                records = list(records.values())
+            model_record = next(
+                (
+                    item for item in (records or [])
+                    if isinstance(item, dict)
+                    and item.get("record_type") == "model"
+                    and item.get("model_hash") == digest
+                ),
+                None,
+            )
+
+        if model_record is None:
+            raise CertificationError(
+                "Modèle certifié, mais ses informations de provenance sont introuvables."
+            )
+
+        if self._is_model_pending_in_queue(model_record.get("round_id", "")):
+            raise CertificationError(
+                f"Modèle encore en file d'ancrage : {model_record.get('round_id')}"
+            )
+
+        return model_record
 
     def diagnose(self, row: dict, signer: str = "clinic_1") -> dict:
         """Refuse d'abord tout modèle non certifié; la donnée clinique reste locale."""
@@ -68,6 +301,8 @@ class AuditService:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         actual_preprocess_hash = preprocessing_hash(meta)
         round_name = str(row.get("round_id", ""))
+        if self._is_model_pending_in_queue(round_name):
+            raise CertificationError(f"Le modèle {round_name} est encore en file d'ancrage.")
         model_path = self.run_dir / round_name / "global_model.npz"
         if not model_path.is_file():
             raise CertificationError(f"Fichier de modèle introuvable pour {round_name}.")
@@ -117,7 +352,12 @@ class AuditService:
         output_dir.mkdir(parents=True, exist_ok=True)
         explanation_path = output_dir / f"{decision_id}.txt"
         save_explanation(explanation_path, explanation)
-        anchoring = AnchoringService(self.run_id, self.ledger_path)
+        anchoring = AnchoringService(
+            self.run_id,
+            self.ledger_path,
+            backend=self.backend,
+            fabric_url=self.fabric_url,
+        )
         try:
             tx = anchoring.anchor_decision(decision)
             queue_state = anchoring.queue.get(decision_id)
@@ -137,10 +377,25 @@ class AuditService:
                 "anchor_status": sidecar["anchor_status"], "explanation": explanation,
                 "explanation_path": explanation_path, "model_path": model_path}
 
+    def _get_decision_record(self, decision_id: str) -> dict | None:
+        if self.backend == "local":
+            return next(
+                (
+                    self.ledger._record_from_block(b)
+                    for b in self.ledger._read_blocks()
+                    if b["record"].get("record_type") == "decision"
+                    and b["record"].get("decision_id") == decision_id
+                ),
+                None,
+            )
+        for block in self.registry.get_history(decision_id):
+            rec = _normalize_block_record(block)
+            if rec.get("record_type") == "decision" and rec.get("decision_id") == decision_id:
+                return rec
+        return None
+
     def verify_explanation(self, decision_id: str) -> dict:
-        record = next((self.ledger._record_from_block(b) for b in self.ledger._read_blocks()
-                       if b["record"].get("record_type") == "decision"
-                       and b["record"].get("decision_id") == decision_id), None)
+        record = self._get_decision_record(decision_id)
         if record is None:
             return {"valid": False, "reason": "Décision inconnue"}
         explanation_path = self.run_dir / "decisions" / f"{decision_id}.txt"
@@ -187,12 +442,10 @@ class AuditService:
         }
 
     def provenance_for_decision(self, decision_id: str) -> dict:
-        decision = next((self.ledger._record_from_block(b) for b in self.ledger._read_blocks()
-                         if b["record"].get("record_type") == "decision"
-                         and b["record"].get("decision_id") == decision_id), None)
+        decision = self._get_decision_record(decision_id)
         if decision is None:
             raise KeyError(f"Décision inconnue : {decision_id}")
-        provenance = self.ledger.get_provenance(decision["model_hash"])
+        provenance = self.registry.get_provenance(decision["model_hash"])
         model_checks = []
         for level in provenance["rounds"]:
             check = self.verify_model_artifact(level["model"])

@@ -1,11 +1,13 @@
 """Interface d'audit locale FedTrace : streamlit run app.py."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
+from anchoring.fake_registry import RegistryUnavailable
 from verification.service import AuditService, CertificationError
 
 
@@ -18,8 +20,19 @@ st.set_page_config(page_title="FedTrace | Audit", page_icon="🔎", layout="wide
 st.title("FedTrace")
 st.caption("Fédération locale, registre des empreintes et audit de provenance")
 
+
+def _is_anchored_run(name: str) -> bool:
+    if (REGISTRIES / f"{name}.jsonl").is_file():
+        return True
+    meta_path = RUNS / name / "run_meta.json"
+    if meta_path.is_file():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        return meta.get("anchor_backend") == "fabric"
+    return False
+
+
 run_ids = sorted((d.name for d in RUNS.iterdir() if d.is_dir()), reverse=True) if RUNS.exists() else []
-available = [name for name in run_ids if (REGISTRIES / f"{name}.jsonl").is_file()]
+available = [name for name in run_ids if _is_anchored_run(name)]
 if not available:
     st.info("Aucun run ancré. Initialisez les clés puis lancez `python -m federation.server`.")
     st.stop()
@@ -27,25 +40,34 @@ if not available:
 run_id = st.selectbox("Run à auditer", available)
 run_meta_path = RUNS / run_id / "run_meta.json"
 if run_meta_path.is_file():
-    import json
     run_meta = json.loads(run_meta_path.read_text(encoding="utf-8"))
     if run_meta.get("anchor_mode") == "models_only":
         st.warning("Mode de comparaison « modèles seuls » : les contributions ne sont pas ancrées; la provenance clinique est donc incomplète.")
+    if run_meta.get("anchor_backend") == "fabric":
+        st.info(f"Backend du run : Hyperledger Fabric ({run_meta.get('fabric_url', 'http://localhost:3001')})")
+
 ledger_path = REGISTRIES / f"{run_id}.jsonl"
-service = AuditService(run_id, ledger_path)
-verification = service.ledger.verify_chain()
-blocks = service.ledger._read_blocks()
-records = [service.ledger._record_from_block(block) for block in blocks]
+service = AuditService(run_id, ledger_path if ledger_path.is_file() else None)
+
+try:
+    verification = service.verify_chain()
+    overview = service.audit_overview()
+except (RegistryUnavailable, ValueError, OSError) as exc:
+    st.error(f"Impossible de lire le registre ({service.backend}) : {exc}")
+    st.stop()
 
 if verification:
-    st.success(f"Registre valide · {len(blocks)} transactions")
+    st.success(f"Registre valide ({service.backend}) · {overview['tx_count']} transactions")
 else:
     st.error(f"Registre invalide au bloc {verification.bad_block_index} : {verification.reason}")
     st.stop()
 
-models = [r for r in records if r["record_type"] == "model"]
-contributions = [r for r in records if r["record_type"] == "contribution"]
-decisions = [r for r in records if r["record_type"] == "decision"]
+models = overview["models"]
+contributions = overview["contributions"]
+decisions = overview["decisions"]
+model_tx = overview["model_tx"]
+contrib_tx = overview["contrib_tx"]
+
 a, b, c, d = st.columns(4)
 a.metric("Modèles certifiés", len(models))
 b.metric("Contributions", len(contributions))
@@ -56,8 +78,6 @@ tab_rounds, tab_diagnosis, tab_audit = st.tabs(["Rounds", "Diagnostic", "Provena
 with tab_rounds:
     rows = []
     for model in models:
-        block = next(b for b in blocks if b["record"].get("round_id") == model["round_id"]
-                     and b["record"].get("record_type") == "model")
         rows.append({
             "Round": model["round_id"], "Stratégie": model["strategy"],
             "Paramètres": str(model.get("strategy_params", {})),
@@ -67,7 +87,7 @@ with tab_rounds:
             "Écartées": ", ".join(x["clinic_id"] for x in model["discarded"]),
             "Accuracy 6": model["metrics"].get("accuracy_6"),
             "Accuracy normal": model["metrics"].get("accuracy_normal"),
-            "Transaction": block["block_hash"],
+            "Transaction": model_tx.get(model["round_id"], "—"),
         })
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
     st.subheader("Contributions ancrées")
@@ -76,8 +96,7 @@ with tab_rounds:
         "Échantillons déclarés": r["n_samples"], "Empreinte update": r["update_hash"],
         "Modèle parent": r["base_model_hash"], "Confidentialité": r.get("privacy", {"mechanism": "non précisée"}),
         "Signataire": r["signer"],
-        "Transaction": next(b["block_hash"] for b in blocks
-                            if b["record"].get("contribution_id") == r["contribution_id"]),
+        "Transaction": contrib_tx.get(r["contribution_id"], "—"),
     } for r in contributions]), use_container_width=True, hide_index=True)
 
 with tab_diagnosis:
@@ -156,7 +175,10 @@ with tab_audit:
                         st.json(level["contributions"])
                         st.write("Retenues :", model["retained"])
                         st.write("Écartées :", model["discarded"])
-            except (KeyError, ValueError, OSError) as exc:
+            except (KeyError, RegistryUnavailable, ValueError, OSError) as exc:
                 st.error(str(exc))
 
-st.caption("Prototype pédagogique local. Le registre JSONL n'est pas une blockchain déployée ni une preuve hospitalière certifiée.")
+if service.backend == "fabric":
+    st.caption("Prototype pédagogique connecté à Hyperledger Fabric (API locale).")
+else:
+    st.caption("Prototype pédagogique local. Le registre JSONL n'est pas une blockchain déployée ni une preuve hospitalière certifiée.")

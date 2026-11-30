@@ -18,6 +18,7 @@ auditées indépendamment.
 """
 import json
 import multiprocessing as mp
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
@@ -50,6 +51,7 @@ def on_local_update(
     round_idx: int,
     update_path: str,
     n_samples: int,
+    **kwargs,
 ) -> None:
     """Appelé dès réception de la mise à jour locale d'une clinique.
     Paramètres transmis à B pour construire l'enregistrement 'contribution'.
@@ -73,6 +75,7 @@ def on_round_end(
     retained: list,
     discarded: list,
     strategy_params: dict | None = None,
+    **kwargs
 ) -> None:
     """Appelé après agrégation et évaluation du modèle global.
     Paramètres transmis à B pour construire l'enregistrement 'model'.
@@ -184,6 +187,14 @@ def _make_run_dir(strategy: str, tau: float | None, n_rounds: int,
 # ---------------------------------------------------------------------------
 # Orchestration principale
 # ---------------------------------------------------------------------------
+def _default_anchor_settings() -> tuple[str, str]:
+    config_path = PROJECT_ROOT / "config.json"
+    config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.is_file() else {}
+    backend = os.environ.get("FEDTRACE_BACKEND") or config.get("anchor_backend", "local")
+    fabric_url = os.environ.get("FEDTRACE_FABRIC_URL") or config.get("fabric_url", "http://localhost:3001")
+    return backend, fabric_url
+
+
 def run_federation(
     n_rounds: int = 20,
     lr: float = 0.1,
@@ -198,6 +209,8 @@ def run_federation(
     anchor: bool = True,
     anchor_contributions: bool = True,
     update_latest_history: bool = True,
+    anchor_backend: str | None = None,
+    fabric_url: str | None = None,
 ) -> str:
     """Lance une fédération complète et retourne le run_id créé.
 
@@ -236,19 +249,32 @@ def run_federation(
             raise ValueError(f"Clinique ciblée absente des données : {attack_cfg['clinic_id']}")
 
     # --- Création du dossier de run isolé ---
+    default_backend, default_fabric_url = _default_anchor_settings()
+    resolved_backend = anchor_backend or default_backend
+    resolved_fabric_url = fabric_url or default_fabric_url
     anchor_mode = "none" if not anchor else ("full" if anchor_contributions else "models_only")
     run_id, run_dir = _make_run_dir(
         strategy, tau, n_rounds, lr, local_epochs, l2, seed, attack_cfg,
         start_round, str(checkpoint_path) if checkpoint_path else None, anchor_mode,
     )
-    anchor_service = AnchoringService(run_id, anchor_contributions=anchor_contributions) if anchor else None
+    anchor_service = AnchoringService(
+        run_id,
+        anchor_contributions=anchor_contributions,
+        backend=resolved_backend,
+        fabric_url=resolved_fabric_url,
+    ) if anchor else None
     activate(anchor_service)
     if anchor_service is not None:
         meta_path = run_dir / "run_meta.json"
         run_meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        run_meta["registry"] = str(anchor_service.ledger_path.relative_to(PROJECT_ROOT))
         run_meta["anchor_queue"] = str(anchor_service.queue_path.relative_to(PROJECT_ROOT))
-        run_meta["anchor_backend"] = "local_jsonl"
+        if resolved_backend == "fabric":
+            run_meta["anchor_backend"] = "fabric"
+            run_meta["fabric_url"] = resolved_fabric_url
+            run_meta["registry"] = resolved_fabric_url
+        else:
+            run_meta["anchor_backend"] = "local_jsonl"
+            run_meta["registry"] = str(anchor_service.ledger_path.relative_to(PROJECT_ROOT))
         meta_path.write_text(json.dumps(run_meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("=" * 72)
@@ -591,6 +617,11 @@ if __name__ == "__main__":
     )
     parser.add_argument("--no-update-latest-history", action="store_true",
                         help="ne modifie pas measures/federation_history.json")
+    parser.add_argument("--backend", choices=("local", "fabric"),
+                        default=config.get("anchor_backend", "local"),
+                        help="Backend d'ancrage (registre local JSONL ou Hyperledger Fabric)")
+    parser.add_argument("--fabric-url", default=config.get("fabric_url", "http://localhost:3001"),
+                        help="URL de l'API HTTP Fabric (si --backend fabric)")
     args = parser.parse_args()
     no_anchor = args.no_anchor or (not bool(config.get("anchor", True)) and not args.anchor_models_only)
 
@@ -614,4 +645,6 @@ if __name__ == "__main__":
         anchor=not no_anchor,
         anchor_contributions=not args.anchor_models_only,
         update_latest_history=not args.no_update_latest_history,
+        anchor_backend=args.backend,
+        fabric_url=args.fabric_url,
     )

@@ -1,0 +1,33 @@
+{
+  "clinic_1": {
+    "allowed_types": [
+      "contribution",
+      "decision"
+    ],
+    "public_key": "bc28ca9d1f847ec0b11d12d46c4173d3ff28f906f0a0703f3ae5c9024ef4d58c",
+    "role": "clinic"
+  },
+  "clinic_2": {
+    "allowed_types": [
+      "contribution",
+      "decision"
+    ],
+    "public_key": "cc9d699d662885ef9c1855f47dfb9b3a9e12709ac4c0d713a39c2a1731294abf",
+    "role": "clinic"
+  },
+  "clinic_3": {
+    "allowed_types": [
+      "contribution",
+      "decision"
+    ],
+    "public_key": "306f264868ca823915580d9bbbaf68ce65b7d145bf836fff4c5ff9f64109c616",
+    "role": "clinic"
+  },
+  "server": {
+    "allowed_types": [
+      "model"
+    ],
+    "public_key": "cbf339a81be1274dcb6fbdd1f19b95852d71ffcbbe0a7068c033791fb1a3df24",
+    "role": "server"
+  }
+}

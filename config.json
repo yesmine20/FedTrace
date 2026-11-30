@@ -5,6 +5,8 @@
   "tau": 1.3,
   "strategy": "robust_median",
   "anchor": true,
+  "anchor_backend": "local",
+  "fabric_url": "http://localhost:3001",
   "paths": {
     "clinics": [
       "data/clinic_1/clinic_1.csv",
