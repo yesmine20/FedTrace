@@ -10,23 +10,87 @@
   },
   {
     "round": 1,
-    "strategy": "robust_median",
-    "loss": 1.7281281578152465,
+    "strategy": "fedavg",
+    "loss": 1.5947278276612507,
     "retained": [
       "clinic_1",
       "clinic_2",
       "clinic_3"
     ],
     "discarded": [],
-    "distances": {
-      "clinic_1": 0.049345283046969356,
-      "clinic_2": 0.07017313162359946,
-      "clinic_3": 0.06914272383491937
-    },
-    "contribution_anchor_ms": 36847.944299996016,
-    "model_anchor_ms": 12729.780200003006,
-    "round_wall_ms": 49592.39369999705,
-    "accuracy_6": 0.2906474820143885,
-    "accuracy_normal": 0.9525179856115108
+    "distances": {},
+    "contribution_anchor_ms": 36599.21320000012,
+    "model_anchor_ms": 12130.650500000002,
+    "round_wall_ms": 48757.89299999997,
+    "accuracy_6": 0.29388489208633095,
+    "accuracy_normal": 0.9589928057553957
+  },
+  {
+    "round": 2,
+    "strategy": "fedavg",
+    "loss": 1.5385312914210105,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36432.96680000003,
+    "model_anchor_ms": 12108.423099999982,
+    "round_wall_ms": 48565.16409999995,
+    "accuracy_6": 0.2946043165467626,
+    "accuracy_normal": 0.9640287769784173
+  },
+  {
+    "round": 3,
+    "strategy": "fedavg",
+    "loss": 1.5177382321177637,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36402.631399999795,
+    "model_anchor_ms": 12149.813300000005,
+    "round_wall_ms": 48577.377899999876,
+    "accuracy_6": 0.29820143884892086,
+    "accuracy_normal": 0.9715827338129497
+  },
+  {
+    "round": 4,
+    "strategy": "fedavg",
+    "loss": 1.5084347303770569,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36412.644199999704,
+    "model_anchor_ms": 12135.971500000096,
+    "round_wall_ms": 48586.124200000086,
+    "accuracy_6": 0.29820143884892086,
+    "accuracy_normal": 0.9762589928057553
+  },
+  {
+    "round": 5,
+    "strategy": "fedavg",
+    "loss": 1.5041337644033865,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36545.765500000016,
+    "model_anchor_ms": 12126.449599999887,
+    "round_wall_ms": 48692.96599999984,
+    "accuracy_6": 0.2996402877697842,
+    "accuracy_normal": 0.979136690647482
   }
 ]
