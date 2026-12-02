@@ -65,6 +65,58 @@ def on_local_update(
         print(f"  ancrage contribution {cid} : {tx[:16] + '…' if tx else 'mise en file'}")
 
 
+# def on_round_end(
+#     run_id: str,
+#     round_idx: int,
+#     parent_round_id: str,
+#     global_path: str,
+#     metrics: dict,
+#     strategy: str,
+#     retained: list,
+#     discarded: list,
+#     strategy_params: dict | None = None,
+#     **kwargs
+# ) -> None:
+#     """Appelé après agrégation et évaluation du modèle global.
+#     Paramètres transmis à B pour construire l'enregistrement 'model'.
+#     """
+#     service = active_service()
+#     if service is not None:
+#         params = load_params(global_path)
+#         if round_idx == 0:
+#             tx = service.anchor_initial_model(params, metrics)
+            
+#             if not tx:
+#                 raise RuntimeError("Le modèle initial n'est pas ancré; arrêt avant tout entraînement.")
+            
+#         else:
+#             clinics = sorted(set(retained) | {item["clinic_id"] for item in discarded})
+#             tx = service.anchor_model(
+#                 round_idx, global_path, metrics, strategy, retained, discarded, clinics,
+#                 strategy_params=strategy_params,
+#             )
+#             if not tx:
+#                 raise RuntimeError(
+#                     f"Modèle de r{round_idx:03d} non certifié; arrêt avant le round suivant. "
+#                     f"File persistante : {service.queue_path}"
+#                 )
+#         print(f"  ancrage modèle r{round_idx:03d} : {tx[:16]}…")
+
+def _anchor_failure_detail(service, run_id: str, round_idx: int) -> str:
+    """Retourne la cause de l'échec d'ancrage lue dans la file de reprise.
+
+    La clé d'idempotence d'un modèle a la forme '<run_id>:model:<round>'
+    (format observé dans la table 'anchors').
+    """
+    try:
+        state = service.queue.get(f"{run_id}:model:{round_idx}")
+    except Exception as exc:  # la lecture de la file ne doit pas masquer l'erreur
+        return f"file illisible ({type(exc).__name__}: {exc})"
+    if not state:
+        return "aucune entrée dans la file"
+    return f"statut={state.get('status')}, essais={state.get('attempts')}, erreur={state.get('last_error')}"
+
+
 def on_round_end(
     run_id: str,
     round_idx: int,
@@ -86,7 +138,11 @@ def on_round_end(
         if round_idx == 0:
             tx = service.anchor_initial_model(params, metrics)
             if not tx:
-                raise RuntimeError("Le modèle initial n'est pas ancré; arrêt avant tout entraînement.")
+                raise RuntimeError(
+                    "Le modèle initial n'est pas ancré; arrêt avant tout entraînement. "
+                    f"Cause : {_anchor_failure_detail(service, run_id, 0)}. "
+                    f"File persistante : {service.queue_path}"
+                )
         else:
             clinics = sorted(set(retained) | {item["clinic_id"] for item in discarded})
             tx = service.anchor_model(
@@ -96,11 +152,10 @@ def on_round_end(
             if not tx:
                 raise RuntimeError(
                     f"Modèle de r{round_idx:03d} non certifié; arrêt avant le round suivant. "
+                    f"Cause : {_anchor_failure_detail(service, run_id, round_idx)}. "
                     f"File persistante : {service.queue_path}"
                 )
         print(f"  ancrage modèle r{round_idx:03d} : {tx[:16]}…")
-
-
 # ---------------------------------------------------------------------------
 # Agrégation FedAvg — Moyenne pondérée par n_samples
 # ---------------------------------------------------------------------------
