@@ -19,9 +19,9 @@
     ],
     "discarded": [],
     "distances": {},
-    "contribution_anchor_ms": 36157.44350000023,
-    "model_anchor_ms": 12018.011500000284,
-    "round_wall_ms": 48191.9656,
+    "contribution_anchor_ms": 36219.46879999996,
+    "model_anchor_ms": 12073.210000000472,
+    "round_wall_ms": 48322.479000000385,
     "accuracy_6": 0.29388489208633095,
     "accuracy_normal": 0.9589928057553957
   },
@@ -36,9 +36,9 @@
     ],
     "discarded": [],
     "distances": {},
-    "contribution_anchor_ms": 36085.38559999943,
-    "model_anchor_ms": 12051.54130000028,
-    "round_wall_ms": 48150.329000000056,
+    "contribution_anchor_ms": 36246.88819999756,
+    "model_anchor_ms": 12047.167400000035,
+    "round_wall_ms": 48318.38710000011,
     "accuracy_6": 0.2946043165467626,
     "accuracy_normal": 0.9640287769784173
   },
@@ -53,9 +53,9 @@
     ],
     "discarded": [],
     "distances": {},
-    "contribution_anchor_ms": 36077.96839999901,
-    "model_anchor_ms": 12021.746499999608,
-    "round_wall_ms": 48113.36310000024,
+    "contribution_anchor_ms": 36192.89540000136,
+    "model_anchor_ms": 12046.843800000715,
+    "round_wall_ms": 48260.14249999935,
     "accuracy_6": 0.29820143884892086,
     "accuracy_normal": 0.9715827338129497
   },
@@ -70,9 +70,9 @@
     ],
     "discarded": [],
     "distances": {},
-    "contribution_anchor_ms": 36072.99289999992,
-    "model_anchor_ms": 12037.895299999946,
-    "round_wall_ms": 48124.25400000029,
+    "contribution_anchor_ms": 36519.08679999906,
+    "model_anchor_ms": 12086.537099999987,
+    "round_wall_ms": 48631.0009000008,
     "accuracy_6": 0.29820143884892086,
     "accuracy_normal": 0.9762589928057553
   },
@@ -87,10 +87,95 @@
     ],
     "discarded": [],
     "distances": {},
-    "contribution_anchor_ms": 36089.7348999988,
-    "model_anchor_ms": 12041.265699999713,
-    "round_wall_ms": 48145.217199999934,
+    "contribution_anchor_ms": 36250.56470000163,
+    "model_anchor_ms": 12078.336399999898,
+    "round_wall_ms": 48353.74159999992,
     "accuracy_6": 0.2996402877697842,
     "accuracy_normal": 0.979136690647482
+  },
+  {
+    "round": 6,
+    "strategy": "fedavg",
+    "loss": 1.502383421341253,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36206.651800001055,
+    "model_anchor_ms": 12043.142000000444,
+    "round_wall_ms": 48271.22640000016,
+    "accuracy_6": 0.3025179856115108,
+    "accuracy_normal": 0.9823741007194244
+  },
+  {
+    "round": 7,
+    "strategy": "fedavg",
+    "loss": 1.5020359912893282,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36367.51109999932,
+    "model_anchor_ms": 12125.500600001033,
+    "round_wall_ms": 48521.279499998855,
+    "accuracy_6": 0.30503597122302156,
+    "accuracy_normal": 0.9866906474820144
+  },
+  {
+    "round": 8,
+    "strategy": "fedavg",
+    "loss": 1.5024798950729343,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36221.89190000063,
+    "model_anchor_ms": 12073.63339999938,
+    "round_wall_ms": 48320.87719999981,
+    "accuracy_6": 0.3053956834532374,
+    "accuracy_normal": 0.987410071942446
+  },
+  {
+    "round": 9,
+    "strategy": "fedavg",
+    "loss": 1.503362754888761,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36334.9204999995,
+    "model_anchor_ms": 12053.51359999986,
+    "round_wall_ms": 48406.87120000075,
+    "accuracy_6": 0.3043165467625899,
+    "accuracy_normal": 0.9884892086330935
+  },
+  {
+    "round": 10,
+    "strategy": "fedavg",
+    "loss": 1.5044720125505195,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "contribution_anchor_ms": 36306.54289999984,
+    "model_anchor_ms": 12076.346599998942,
+    "round_wall_ms": 48407.835399999385,
+    "accuracy_6": 0.30467625899280576,
+    "accuracy_normal": 0.989568345323741
   }
 ]
