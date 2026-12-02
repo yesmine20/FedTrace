@@ -46,7 +46,7 @@ class AnchoringService:
 
         if backend == "fabric":
             self.ledger = None
-            self.registry = make_fabric_registry(fabric_url)
+            self.registry = make_fabric_registry(fabric_url, run_id=run_id)
             agent_registry = FabricAgentAdapter(self.registry)
         elif backend == "local":
             self.ledger = LocalLedger(self.ledger_path, MEMBERS)
@@ -62,14 +62,13 @@ class AnchoringService:
         self.parent_hash: str | None = None
         self.parent_round = ""
 
-    @staticmethod
-    def _signed(payload: dict, signer: str) -> dict:
+    def _signed(self, payload: dict, signer: str) -> dict:
         path = PRIVATE_DIR / f"{signer}.key"
         if not path.is_file():
             raise FileNotFoundError(
                 f"Clé privée absente : {path}. Lancez `python -m crypto.make_keys` avant la fédération."
             )
-        record = {**payload, "signer": signer, "timestamp": utc_now()}
+        record = {**payload, "run_id": self.run_id, "signer": signer, "timestamp": utc_now()}
         record["signature"] = sign(record, path.read_text(encoding="utf-8").strip())
         return record
 

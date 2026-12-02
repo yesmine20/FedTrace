@@ -19,6 +19,12 @@
     "signature"
   ],
   "properties": {
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^:]+$",
+      "description": "Identifiant du run; absent uniquement dans les anciens enregistrements."
+    },
     "record_type": {
       "const": "model"
     },

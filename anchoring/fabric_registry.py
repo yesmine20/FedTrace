@@ -53,11 +53,18 @@ class FabricRegistryAdapter:
         self,
         base_url: str = "http://localhost:3001",
         timeout: int = 10,
+        run_id: str | None = None,
     ):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.run_id = run_id
         self.last_block_hash = ""
         self.tx_hashes: dict[tuple[str, str], str] = {}
+
+    def _run_key(self, key: str) -> str:
+        if self.run_id is None or key.startswith(f"{self.run_id}:"):
+            return key
+        return f"{self.run_id}:{key}"
 
     def _request(self, method: str, path: str, data=None):
         url = f"{self.base_url}{path}"
@@ -94,6 +101,8 @@ class FabricRegistryAdapter:
             raise ValueError("Type d'ancrage non autorisé.")
         if not isinstance(record, dict) or record.get("record_type") != kind:
             raise ValueError(f"Enregistrement invalide pour le type {kind}.")
+        if self.run_id is not None and record.get("run_id") not in (None, self.run_id):
+            raise ValueError("L'enregistrement ne correspond pas au run de cet adaptateur.")
 
         canonical = canonical_bytes(record).decode("utf-8")
         signature = record.get("signature")
@@ -152,11 +161,20 @@ class FabricRegistryAdapter:
             result = result.get("result", result.get("status", "unknown"))
         return str(result).strip().strip('"').lower()
 
-    def get_provenance(self, model_hash: str) -> dict:
-        return self._get("/provenance", "model_hash", model_hash)
+    def get_provenance(self, model_hash: str, run_id: str | None = None) -> dict:
+        params = {"model_hash": model_hash}
+        resolved_run_id = run_id or self.run_id
+        if resolved_run_id is not None:
+            params["run_id"] = resolved_run_id
+        result = self._request("GET", f"/provenance?{urlencode(params)}")
+        if isinstance(result, dict):
+            if result.get("error"):
+                raise ValueError(result["error"])
+            return result.get("result", result)
+        return result
 
     def get_history(self, key: str) -> list[dict]:
-        result = self._get("/history", "key", key)
+        result = self._get("/history", "key", self._run_key(key))
         if isinstance(result, dict):
             return result.get("history", result.get("records", []))
         return list(result)

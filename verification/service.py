@@ -98,7 +98,7 @@ class AuditService:
             self.registry = self.ledger
         else:
             self.ledger = None
-            self.registry = make_fabric_registry(self.fabric_url)
+            self.registry = make_fabric_registry(self.fabric_url, run_id=self.run_id)
 
     def _is_model_pending_in_queue(self, round_name: str) -> bool:
         if not round_name or not self.queue_path.is_file():
@@ -122,8 +122,20 @@ class AuditService:
         for rdir in round_dirs:
             params = load_params(rdir / "global_model.npz")
             digest = model_hash(params)
-            if self.registry.verify_model(digest) == "certified":
-                return self.registry.get_provenance(digest)
+            history = self.registry.get_history(rdir.name)
+            run_model_exists = False
+            for block in history:
+                record = _normalize_block_record(block)
+                if (
+                    record.get("record_type") == "model"
+                    and record.get("round_id") == rdir.name
+                    and record.get("model_hash") == digest
+                    and record.get("run_id") in (None, self.run_id)
+                ):
+                    run_model_exists = True
+                    break
+            if run_model_exists and self.registry.verify_model(digest) == "certified":
+                return self.registry.get_provenance(digest, self.run_id)
         return None
 
     def verify_chain(self):
@@ -250,7 +262,7 @@ class AuditService:
                 f"Modèle non certifié sur Fabric : {digest} (statut : {status})"
             )
 
-        provenance = self.registry.get_provenance(digest)
+        provenance = self.registry.get_provenance(digest, self.run_id)
         model_record = None
 
         if isinstance(provenance, dict) and isinstance(provenance.get("rounds"), list):
@@ -342,6 +354,7 @@ class AuditService:
         decision_id = f"dec-{uuid.uuid4().hex}"
         decision = _signed({
             "record_type": "decision", "decision_id": decision_id,
+            "run_id": self.run_id,
             "case_pseudo": pseudo, "round_id": round_name,
             "model_hash": model_record["model_hash"], "predicted_class": classes[predicted],
             "probability": float(probabilities[predicted]),
@@ -445,7 +458,12 @@ class AuditService:
         decision = self._get_decision_record(decision_id)
         if decision is None:
             raise KeyError(f"Décision inconnue : {decision_id}")
-        provenance = self.registry.get_provenance(decision["model_hash"])
+        if self.backend == "fabric":
+            provenance = self.registry.get_provenance(
+                decision["model_hash"], decision.get("run_id", self.run_id)
+            )
+        else:
+            provenance = self.registry.get_provenance(decision["model_hash"])
         model_checks = []
         for level in provenance["rounds"]:
             check = self.verify_model_artifact(level["model"])

@@ -18,7 +18,7 @@ from anchoring.fabric_registry import FabricAgentAdapter, FabricRegistryAdapter
 from anchoring.fake_registry import RegistryUnavailable
 from anchoring.queue import AnchorQueue
 from anchoring.service import AnchoringService
-from crypto.signing import generate_keypair, sign
+from crypto.signing import generate_keypair, sign, verify
 from verification.service import AuditService, CertificationError
 
 
@@ -81,22 +81,76 @@ def _make_fake_urlopen(state: _FakeFabricState):
                 return _FakeHTTPResponse({"result": "verified" if found else "unknown"})
             if parsed.path == "/history":
                 key = qs.get("key", [""])[0]
-                hits = [b for b in state.blocks if key in json.dumps(b["record"])]
+                separator = key.find(":")
+                run_id = key[:separator] if separator > 0 else None
+                business_key = key[separator + 1:] if separator > 0 else key
+                run_exists = run_id and any(
+                    b["record"].get("run_id") == run_id for b in state.blocks
+                )
+                if run_exists:
+                    hits = [
+                        b for b in state.blocks
+                        if b["record"].get("run_id") == run_id
+                        and business_key in (
+                            b["record"].get("round_id"),
+                            b["record"].get("contribution_id"),
+                            b["record"].get("decision_id"),
+                        )
+                    ]
+                elif separator > 0 and not key.startswith(("r000:", "r001:", "r002:")):
+                    if any(b["record"].get("run_id") for b in state.blocks):
+                        hits = []
+                    else:
+                        hits = [
+                            b for b in state.blocks
+                            if not b["record"].get("run_id")
+                            and business_key in (
+                                b["record"].get("round_id"),
+                                b["record"].get("contribution_id"),
+                                b["record"].get("decision_id"),
+                            )
+                        ]
+                else:
+                    hits = [b for b in state.blocks if key in json.dumps(b["record"])]
                 return _FakeHTTPResponse(hits)
             if parsed.path == "/provenance":
                 mh = qs.get("model_hash", [""])[0]
-                models = {b["record"]["round_id"]: b["record"] for b in state.blocks if b["record"].get("record_type") == "model"}
-                contribs = {b["record"]["contribution_id"]: b["record"] for b in state.blocks if b["record"].get("record_type") == "contribution"}
-                cur = next((m for m in models.values() if m["model_hash"] == mh), None)
+                run_id = qs.get("run_id", [None])[0]
+                models = {
+                    (b["record"].get("run_id", ""), b["record"]["round_id"]): b["record"]
+                    for b in state.blocks if b["record"].get("record_type") == "model"
+                }
+                contribs = {
+                    (b["record"].get("run_id", ""), b["record"]["contribution_id"]): b["record"]
+                    for b in state.blocks if b["record"].get("record_type") == "contribution"
+                }
+                candidates = [m for m in models.values() if m["model_hash"] == mh]
+                if run_id is not None:
+                    scoped = [m for m in candidates if m.get("run_id") == run_id]
+                    candidates = scoped or (
+                        [m for m in candidates if not m.get("run_id")]
+                        if not any(m.get("run_id") for m in models.values())
+                        else []
+                    )
+                if len(candidates) > 1:
+                    raise HTTPError(
+                        request.full_url, 400, "Bad Request", {},
+                        io.BytesIO(json.dumps({"error": "Provenance ambiguë"}).encode("utf-8")),
+                    )
+                cur = candidates[0] if candidates else None
                 if cur is None:
                     raise HTTPError(request.full_url, 404, "Not Found", {}, io.BytesIO(json.dumps({"error": "Modèle inconnu"}).encode("utf-8")))
                 rounds = []
                 while cur is not None:
+                    scope = cur.get("run_id", "")
                     rounds.append({
                         "model": cur,
-                        "contributions": [contribs[cid] for cid in cur["contributions"] if cid in contribs],
+                        "contributions": [
+                            contribs[(scope, cid)] for cid in cur["contributions"]
+                            if (scope, cid) in contribs
+                        ],
                     })
-                    cur = models.get(cur["parent_round_id"]) if cur["round_index"] > 0 else None
+                    cur = models.get((scope, cur["parent_round_id"])) if cur["round_index"] > 0 else None
                 return _FakeHTTPResponse({"target_model": mh, "rounds": rounds})
             raise HTTPError(request.full_url, 404, "Not Found", {}, io.BytesIO(b"not found"))
 
@@ -109,7 +163,7 @@ def _make_fake_urlopen(state: _FakeFabricState):
                 io.BytesIO(json.dumps({"error": "Signataire inconnu"}).encode("utf-8")),
             )
         key = rec.get("contribution_id") or rec.get("round_id") or rec.get("decision_id")
-        existing = state.by_key.get((kind, key))
+        existing = state.by_key.get((kind, rec.get("run_id", ""), key))
         if existing is not None:
             if existing["record"] == rec:
                 return _FakeHTTPResponse({"status": "ok", "block_hash": existing["block_hash"]})
@@ -126,7 +180,7 @@ def _make_fake_urlopen(state: _FakeFabricState):
             "block_hash": tx,
         }
         state.blocks.append(block)
-        state.by_key[(kind, key)] = block
+        state.by_key[(kind, rec.get("run_id", ""), key)] = block
         return _FakeHTTPResponse({"status": "ok", "block_hash": tx})
 
     return fake_urlopen
@@ -194,15 +248,17 @@ def test_fabric_unreachable_raises_registry_unavailable(mock_fabric):
 
 
 def test_audit_service_fabric_without_jsonl_and_queue_gate(tmp_path, monkeypatch, mock_fabric):
-    _, url = mock_fabric
+    state, url = mock_fabric
     monkeypatch.setattr(verification_service_mod, "ROOT", tmp_path)
     monkeypatch.setattr(anchoring_service_mod, "ROOT", tmp_path)
     monkeypatch.setattr(verification_service_mod, "PRIVATE_DIR", tmp_path / "secrets")
     monkeypatch.setattr(anchoring_service_mod, "PRIVATE_DIR", tmp_path / "secrets")
 
     (tmp_path / "secrets").mkdir(parents=True)
+    public_keys = {}
     for name in ("clinic_1", "server"):
-        priv, _ = generate_keypair()
+        priv, pub = generate_keypair()
+        public_keys[name] = pub
         (tmp_path / "secrets" / f"{name}.key").write_text(priv, encoding="utf-8")
     (tmp_path / "secrets" / "pseudo.key").write_text("00" * 32, encoding="utf-8")
 
@@ -239,7 +295,39 @@ def test_audit_service_fabric_without_jsonl_and_queue_gate(tmp_path, monkeypatch
     )
     anchoring.close()
     assert len(tx0) == 64 and len(txc) == 64 and len(tx1) == 64
+    root_record = state.blocks[0]["record"]
+    assert root_record["run_id"] == run_id
+    assert verify(root_record, state.blocks[0]["signature"], public_keys["server"])
+    assert state.blocks[1]["record"]["run_id"] == run_id
+    assert verify(
+        state.blocks[1]["record"],
+        state.blocks[1]["signature"],
+        public_keys["clinic_1"],
+    )
     assert not (tmp_path / "ledger" / "runs" / f"{run_id}.jsonl").exists()
+
+    second_run_id = "run-fabric-test-second"
+    second_run_dir = tmp_path / "offchain" / "runs" / second_run_id
+    for round_name in ("r000", "r001"):
+        (second_run_dir / round_name).mkdir(parents=True)
+    (second_run_dir / "run_meta.json").write_text(
+        json.dumps({"run_id": second_run_id, "anchor_backend": "fabric", "fabric_url": url}),
+        encoding="utf-8",
+    )
+    np.savez(second_run_dir / "r000" / "global_model.npz", **p0)
+    np.savez(second_run_dir / "r001" / "global_model.npz", **p1)
+    second_anchoring = AnchoringService(second_run_id, backend="fabric", fabric_url=url)
+    second_anchoring.set_preprocessing(meta)
+    second_anchoring.anchor_initial_model(p0, {"accuracy_6": 0.5, "accuracy_normal": 0.8})
+    second_anchoring.anchor_contribution(
+        "clinic_1", 1, second_run_dir / "r001" / "global_model.npz", 50
+    )
+    second_anchoring.anchor_model(
+        1, second_run_dir / "r001" / "global_model.npz",
+        {"accuracy_6": 0.7, "accuracy_normal": 0.9},
+        "robust_median", ["clinic_1"], [], ["clinic_1"],
+    )
+    second_anchoring.close()
 
     # AuditService fonctionne sans fichier .jsonl
     audit = AuditService(run_id)
@@ -255,6 +343,18 @@ def test_audit_service_fabric_without_jsonl_and_queue_gate(tmp_path, monkeypatch
     assert len(overview["models"]) == 2
     assert len(overview["contributions"]) == 1
     assert len(overview["decisions"]) == 1
+    assert overview["tx_count"] == 4
+    assert all(record["run_id"] == run_id for record in overview["models"])
+    assert diag["record"]["run_id"] == run_id
+
+    second_audit = AuditService(second_run_id)
+    second_overview = second_audit.audit_overview()
+    assert len(second_overview["models"]) == 2
+    assert len(second_overview["contributions"]) == 1
+    assert second_overview["decisions"] == []
+    assert second_overview["tx_count"] == 3
+    assert all(record["run_id"] == second_run_id for record in second_overview["models"])
+    assert second_overview["models"][1]["strategy"] == "robust_median"
 
     prov = audit.provenance_for_decision(dec_id)
     assert prov["artifacts_valid"] is True

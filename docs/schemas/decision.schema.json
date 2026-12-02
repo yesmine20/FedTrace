@@ -5,6 +5,7 @@
   "additionalProperties": false,
   "required": ["record_type", "decision_id", "case_pseudo", "round_id", "model_hash", "predicted_class", "probability", "explanation_hash", "validation_status", "signer", "timestamp", "signature"],
   "properties": {
+    "run_id": {"type": "string", "minLength": 1, "pattern": "^[^:]+$"},
     "record_type": {"const": "decision"},
     "decision_id": {"type": "string"},
     "case_pseudo": {"type": "string", "description": "HMAC-SHA256 avec cle secrete, jamais de donnee patient en clair"},

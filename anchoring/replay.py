@@ -46,7 +46,7 @@ def main():
         if args.retry_failed:
             print("Échecs transitoires réactivés :", queue.retry_exhausted())
         registry = (
-            make_fabric_agent_registry(fabric_url)
+            make_fabric_agent_registry(fabric_url, run_id=args.run_id)
             if backend == "fabric"
             else make_local_registry(ledger)
         )

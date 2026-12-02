@@ -5,6 +5,7 @@
   "additionalProperties": false,
   "required": ["record_type", "contribution_id", "round_id", "round_index", "clinic_id", "n_samples", "update_hash", "base_model_hash", "signer", "timestamp", "signature"],
   "properties": {
+    "run_id": {"type": "string", "minLength": 1, "pattern": "^[^:]+$"},
     "record_type": {"const": "contribution"},
     "contribution_id": {"type": "string", "description": "round_id + ':' + clinic_id"},
     "round_id": {"type": "string", "pattern": "^r[0-9]{3}$"},
