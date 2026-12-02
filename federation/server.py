@@ -102,14 +102,13 @@ def on_local_update(
 #                 )
 #         print(f"  ancrage modèle r{round_idx:03d} : {tx[:16]}…")
 
-def _anchor_failure_detail(service, run_id: str, round_idx: int) -> str:
+def _anchor_failure_detail(service, round_idx: int) -> str:
     """Retourne la cause de l'échec d'ancrage lue dans la file de reprise.
 
-    La clé d'idempotence d'un modèle a la forme '<run_id>:model:<round>'
-    (format observé dans la table 'anchors').
+    La file utilise la clé métier 'model:<round_id>' pour les modèles.
     """
     try:
-        state = service.queue.get(f"{run_id}:model:{round_idx}")
+        state = service.queue.get(f"model:{round_id(round_idx)}")
     except Exception as exc:  # la lecture de la file ne doit pas masquer l'erreur
         return f"file illisible ({type(exc).__name__}: {exc})"
     if not state:
@@ -140,7 +139,7 @@ def on_round_end(
             if not tx:
                 raise RuntimeError(
                     "Le modèle initial n'est pas ancré; arrêt avant tout entraînement. "
-                    f"Cause : {_anchor_failure_detail(service, run_id, 0)}. "
+                    f"Cause : {_anchor_failure_detail(service, 0)}. "
                     f"File persistante : {service.queue_path}"
                 )
         else:
@@ -152,7 +151,7 @@ def on_round_end(
             if not tx:
                 raise RuntimeError(
                     f"Modèle de r{round_idx:03d} non certifié; arrêt avant le round suivant. "
-                    f"Cause : {_anchor_failure_detail(service, run_id, round_idx)}. "
+                    f"Cause : {_anchor_failure_detail(service, round_idx)}. "
                     f"File persistante : {service.queue_path}"
                 )
         print(f"  ancrage modèle r{round_idx:03d} : {tx[:16]}…")
