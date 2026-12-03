@@ -48,6 +48,28 @@ Les refus définitifs (signature, schéma ou règles métier) restent bloqués e
 
 ## Comparaison expérimentale
 
+### Random Forest fédéré par Soft Voting
+
+Le dataset externe est séparé du dataset historique de FedTrace. Il contient sept diagnostics (dont `Normal`), alors que le modèle historique possède six classes et un schéma différent. Ces modèles ne partagent donc ni les labels ni le jeu de test ; les scores historiques et externes ne sont pas une comparaison appariée. Le classeur Dataverse ne contient pas de colonne établissement ou patient. Les trois clients RF sont des partitions non-IID simulées, et ne représentent pas trois cliniques identifiées.
+
+Pour lancer la recherche d'hyperparamètres et les évaluations sur un holdout stratifié commun aux variantes RF :
+
+```powershell
+python -m measures.autoimmune_experiments --clients 3 --search-iterations 8 --cv-folds 3
+```
+
+Le holdout (20 %, seed 42 par défaut) n'est pas utilisé pour sélectionner les hyperparamètres. La recherche CV et les imputers sont ajustés sur le train. Le rapport produit accuracy, précision/rappel/F1 macro, recall par classe, matrices de confusion, log-loss, Brier et ECE, ainsi que le protocole, le déséquilibre, les poids et les artefacts. Les métriques de calibration sont des diagnostics; elles ne calibrent pas les probabilités.
+
+Le protocole de fédération RF réalise un refit local indépendant par client, puis moyenne les vecteurs `predict_proba` alignés sur l'ordre canonique des sept classes. Les poids sont proportionnels au nombre d'exemples d'entraînement. Il ne moyenne pas les arbres et n'applique pas FedAvg aux paramètres des forêts. Un run possède un seul round RF complet; chaque nouveau run réentraîne et publie de nouveaux artefacts dans un dossier dédié. Les arbres sont stockés en tableaux NPZ non exécutables, avec un manifeste JSON signé et ancré. Les données patient et le holdout ne sont jamais écrits dans le registre. En mode simulation mono-poste, le coordinateur expérimental lit néanmoins le dataset pour bâtir et évaluer les partitions; ceci n'est pas une garantie d'isolation entre établissements.
+
+Le contrôle de certification RF vérifie le manifeste, les empreintes des artefacts locaux, le contrat de prétraitement et les poids Soft Voting avant la prédiction. L'ancrage RF utilise une identité dédiée `rf_server`; créez les identités de démonstration sans régénérer les clés historiques :
+
+```powershell
+python -m crypto.setup_rf_members
+```
+
+Le service Fabric reste un adaptateur vers une API locale compatible avec `anchoring.fabric_registry`. Aucun réseau Fabric n'était présent au début de cette intégration. Docker Desktop n'étant pas démarré dans l'environnement d'audit, le déploiement du chaincode et les transactions réelles restent à vérifier; le registre JSONL de test ne doit pas être présenté comme Fabric.
+
 Pour produire la comparaison reproductible des trois configurations (cinq graines, vingt rounds), lancer :
 
 ```powershell

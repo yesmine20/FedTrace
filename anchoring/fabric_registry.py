@@ -122,8 +122,8 @@ class FabricRegistryAdapter:
         if result.get("error") or result.get("status") != "ok":
             raise ValueError(str(result.get("error", "Ancrage refusé par Fabric.")))
 
-        tx_hash = result.get("block_hash", "")
-        if len(tx_hash) != 64:
+        tx_hash = result.get("transaction_id", result.get("block_hash", ""))
+        if len(tx_hash) != 64 or any(c not in "0123456789abcdef" for c in tx_hash):
             raise ValueError("Hash de transaction Fabric invalide.")
 
         self.last_block_hash = tx_hash

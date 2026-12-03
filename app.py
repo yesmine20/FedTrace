@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -19,6 +22,26 @@ MEMBERS = ROOT / "ledger" / "members.json"
 st.set_page_config(page_title="FedTrace | Audit", page_icon="🔎", layout="wide")
 st.title("FedTrace")
 st.caption("Fédération locale, registre des empreintes et audit de provenance")
+st.warning("Outil expérimental de classification. Il ne remplace pas l'avis d'un professionnel de santé et les probabilités ne sont pas des certitudes cliniques.")
+
+with st.expander("Lancer une campagne Random Forest"):
+    st.write("Le dataset source n'indique pas l'établissement de chaque ligne. Les quatre clients sont des partitions simulées, pas des hôpitaux identifiés.")
+    process = st.session_state.get("rf_experiment_process")
+    if process is not None:
+        status = "en cours" if process.poll() is None else f"terminé (code {process.returncode})"
+        st.caption(f"Campagne {status} · journal : {st.session_state.get('rf_experiment_log')}")
+    if st.button("Lancer les expériences RF", key="launch_rf_experiments"):
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        log_path = ROOT / "tmp" / f"rf_experiments_{stamp}.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        stream = log_path.open("x", encoding="utf-8")
+        process = subprocess.Popen(
+            [sys.executable, "-m", "measures.autoimmune_experiments"],
+            cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+        )
+        st.session_state["rf_experiment_process"] = process
+        st.session_state["rf_experiment_log"] = str(log_path.relative_to(ROOT))
+        st.info(f"Campagne lancée (PID {process.pid}). Actualisez la page pour son état.")
 
 
 def _is_anchored_run(name: str) -> bool:
@@ -74,7 +97,52 @@ b.metric("Contributions", len(contributions))
 c.metric("Décisions", len(decisions))
 d.metric("État", "Valide" if verification else "Erreur")
 
-tab_rounds, tab_diagnosis, tab_audit = st.tabs(["Rounds", "Diagnostic", "Provenance et intégrité"])
+tab_dataset, tab_rounds, tab_diagnosis, tab_audit = st.tabs(["Dataset et métriques", "Rounds et clients", "Classification", "Certification et intégrité"])
+
+with tab_dataset:
+    st.subheader("Dataset et origine des clients")
+    report_path = RUNS / run_id / "experiment_report.json"
+    if report_path.is_file():
+        exp = json.loads(report_path.read_text(encoding="utf-8"))
+        st.write("Harvard Dataverse · CC0-1.0 · DOI `10.7910/DVN/VM4OR3` · version 3")
+        st.write(f"{exp['test_protocol']['n_train']:,} observations d'entraînement · {exp['test_protocol']['n_test']:,} observations de test · {len(exp['classes'])} classes")
+        st.caption("Le classeur ne contient aucun identifiant d'établissement. Les partitions sont simulées et stratifiées par classe ; aucune provenance clinique n'est attribuée.")
+        st.write("Classes : " + ", ".join(exp["classes"]))
+        if exp.get("dataset_audit"):
+            st.caption("Colonnes : " + ", ".join(exp["dataset_audit"]["columns"]))
+            st.write("Valeurs manquantes par variable")
+            st.dataframe(pd.DataFrame([
+                {"Variable": name, "Manquantes": count}
+                for name, count in exp["dataset_audit"]["missing_values"].items()
+            ]), use_container_width=True, hide_index=True)
+        st.subheader("Métriques sur le test indépendant commun")
+        summary_rows = []
+        for model_name, values in exp["summary"].items():
+            row = {"Modèle": model_name}
+            for metric in ("accuracy", "precision_macro", "recall_macro", "f1_macro", "f1_weighted", "roc_auc_ovr_macro"):
+                if metric in values:
+                    row[metric] = f"{values[metric]['mean']:.3f} ± {values[metric]['stdev']:.3f}"
+            summary_rows.append(row)
+        st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
+        chart = RUNS / run_id / "comparison_f1_macro.png"
+        if chart.is_file():
+            st.image(str(chart), caption="F1 macro sur le même test ; moyenne et écart-type entre graines")
+        for filename, caption in (
+            ("recall_by_class.png", "Recall par classe, moyenne sur les graines"),
+            ("confusion_soft_voting.png", "Matrice de confusion Soft Voting (graine 1)"),
+        ):
+            plot = RUNS / run_id / filename
+            if plot.is_file():
+                st.image(str(plot), caption=caption)
+        st.subheader("Répartition simulée des labels par client")
+        st.dataframe(pd.DataFrame(exp["client_class_counts"]).T, use_container_width=True)
+        importance_path = RUNS / run_id / "feature_importance.csv"
+        if importance_path.is_file():
+            st.subheader("Importance moyenne des variables — RF centralisé")
+            st.dataframe(pd.read_csv(importance_path).head(15), use_container_width=True, hide_index=True)
+    else:
+        st.info("Ce run ne contient pas de rapport d'expérimentation RF.")
+
 with tab_rounds:
     rows = []
     for model in models:
@@ -100,7 +168,7 @@ with tab_rounds:
     } for r in contributions]), use_container_width=True, hide_index=True)
 
 with tab_diagnosis:
-    st.subheader("Porte de certification")
+    st.subheader("Porte de certification et classification")
     uploaded = st.file_uploader("Vérifier un fichier de modèle .npz", type=["npz"])
     if uploaded is not None and st.button("Vérifier l'empreinte dans le registre"):
         import io
@@ -114,36 +182,68 @@ with tab_diagnosis:
         except CertificationError as exc:
             st.error(f"Diagnostic refusé : {exc}")
 
-    rounds = [r["round_id"] for r in models if (RUNS / run_id / r["round_id"] / "global_model.npz").is_file()]
+    rounds = [r["round_id"] for r in models if (
+        (RUNS / run_id / r["round_id"] / "global_model.npz").is_file()
+        or (RUNS / run_id / r["round_id"] / "global_model.json").is_file()
+    )]
     if not rounds:
         st.warning("Aucun modèle certifié avec son fichier hors chaîne disponible.")
     else:
         round_name = st.selectbox("Modèle certifié", rounds, key="diagnosis_round")
-        test_path = ROOT / "data" / "test" / "test.csv"
-        data = pd.read_csv(test_path)
-        index = st.number_input("Cas de démonstration (index du jeu de test)", 0, len(data) - 1, 0)
-        st.caption("Les identifiants, le groupe source et le diagnostic réel ne sont pas affichés ni ancrés.")
-        if st.button("Vérifier le modèle et produire le diagnostic"):
-            row = data.iloc[int(index)].to_dict()
-            row["round_id"] = round_name
-            try:
-                result = service.diagnose(row)
-                if result["anchor_status"] == "anchored":
-                    st.success(f"Modèle certifié · transaction {result['transaction_id']}")
-                    st.write("Classe prédite :", result["record"]["predicted_class"])
-                    st.write("Probabilité :", f"{result['record']['probability']:.1%}")
-                    st.write(result["explanation"])
-                    st.code(result["record"]["decision_id"])
-                elif result["anchor_status"] == "failed":
-                    st.error("La décision n'a pas pu être ancrée. Consultez la file du run avant de poursuivre.")
-                else:
-                    st.warning(
-                        "Diagnostic calculé avec un modèle certifié, mais décision conservée dans la file "
-                        "hors ligne. Rejouez `python -m anchoring.replay --run-id "
-                        f"{run_id} --retry-failed` après rétablissement du registre."
-                    )
-            except (CertificationError, ValueError, OSError) as exc:
-                st.error(str(exc))
+        rf_round = (RUNS / run_id / round_name / "global_model.json").is_file()
+        if rf_round:
+            report_path = RUNS / run_id / "experiment_report.json"
+            exp = json.loads(report_path.read_text(encoding="utf-8"))
+            contract = json.loads((RUNS / run_id / "preprocess.json").read_text(encoding="utf-8"))
+            with st.form("rf_patient_input"):
+                st.caption("Saisissez les variables du modèle. Les champs sont des mesures numériques ou des résultats de laboratoire ; ce formulaire ne vérifie pas leur validité clinique.")
+                left, right = st.columns(2)
+                row = {}
+                for idx, name in enumerate(contract["numeric_features"]):
+                    with (left if idx % 2 == 0 else right):
+                        default = float(contract["means"][name])
+                        row[name] = st.number_input(name, value=default, format="%.3f", key=f"rf_{name}")
+                for idx, name in enumerate(contract["categorical_features"]):
+                    with (left if idx % 2 == 0 else right):
+                        options = contract["categories"][name]
+                        row[name] = st.selectbox(name, options, key=f"rf_cat_{name}")
+                submit_rf = st.form_submit_button("Vérifier le certificat et classer")
+            if submit_rf:
+                row["round_id"] = round_name
+                try:
+                    result = service.diagnose(row)
+                    if result["anchor_status"] == "anchored":
+                        st.success(f"Modèle certifié · hash `{result['record']['model_hash']}` · transaction {result['transaction_id']}")
+                        st.write("Classe prédite :", result["record"]["predicted_class"])
+                        st.bar_chart(pd.Series(result["probabilities"], name="Probabilité RF"))
+                        st.write(result["explanation"])
+                        st.code(result["record"]["decision_id"])
+                    else:
+                        st.error("La décision n'a pas été ancrée. Consultez la file du run avant de présenter le résultat.")
+                except (CertificationError, ValueError, OSError) as exc:
+                    st.error(str(exc))
+        else:
+            test_path = ROOT / "data" / "test" / "test.csv"
+            data = pd.read_csv(test_path)
+            index = st.number_input("Cas de démonstration (index du jeu de test historique)", 0, len(data) - 1, 0)
+            st.caption("Les identifiants, le groupe source et le diagnostic réel ne sont pas affichés ni ancrés.")
+            if st.button("Vérifier le modèle et produire le diagnostic"):
+                row = data.iloc[int(index)].to_dict()
+                row["round_id"] = round_name
+                try:
+                    result = service.diagnose(row)
+                    if result["anchor_status"] == "anchored":
+                        st.success(f"Modèle certifié · transaction {result['transaction_id']}")
+                        st.write("Classe prédite :", result["record"]["predicted_class"])
+                        st.write("Probabilité :", f"{result['record']['probability']:.1%}")
+                        st.write(result["explanation"])
+                        st.code(result["record"]["decision_id"])
+                    elif result["anchor_status"] == "failed":
+                        st.error("La décision n'a pas pu être ancrée. Consultez la file du run avant de poursuivre.")
+                    else:
+                        st.warning("Diagnostic calculé avec un modèle certifié, mais décision conservée dans la file hors ligne.")
+                except (CertificationError, ValueError, OSError) as exc:
+                    st.error(str(exc))
 
 with tab_audit:
     if not decisions:

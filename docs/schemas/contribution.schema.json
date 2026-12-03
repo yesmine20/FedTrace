@@ -10,7 +10,7 @@
     "contribution_id": {"type": "string", "description": "round_id + ':' + clinic_id"},
     "round_id": {"type": "string", "pattern": "^r[0-9]{3}$"},
     "round_index": {"type": "integer", "minimum": 1},
-    "clinic_id": {"type": "string", "pattern": "^clinic_[0-9]+$"},
+    "clinic_id": {"type": "string", "pattern": "^(clinic_[0-9]+|rf_simulated_client_[0-9]+)$"},
     "n_samples": {"type": "integer", "minimum": 1},
     "update_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "base_model_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

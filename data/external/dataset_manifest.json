@@ -1,0 +1,19 @@
+{
+  "title": "Rheumatic and autoimmune diseases dataset",
+  "citation": "Abd, D. H.; Mahdi, M. F.; Jahani, A. (2025). Data in Brief, 60, 111623.",
+  "dataset_doi": "10.7910/DVN/VM4OR3",
+  "article_doi": "10.1016/j.dib.2025.111623",
+  "dataverse_version": 3,
+  "dataverse_file_id": 10900078,
+  "filename": "Rheumatic and Autoimmune Disease Dataset.xlsx",
+  "license": "CC0-1.0",
+  "md5": "f1b31ff6a3f256cee9d0d9cdf8461af3",
+  "collection_sources_documented_by_article": [
+    "Saint Raphael Hospital",
+    "Al Hawraa Clinical",
+    "Al-Sibtain Medical",
+    "Taqadum"
+  ],
+  "source_column_in_file": false,
+  "federated_client_policy": "three deterministic simulated clients; no source attribution"
+}

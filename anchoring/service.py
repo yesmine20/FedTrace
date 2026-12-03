@@ -34,7 +34,7 @@ class AnchoringService:
 
     def __init__(self, run_id: str, ledger_path: str | Path | None = None,
                  anchor_contributions: bool = True, backend: str = "local",
-                 fabric_url: str = "http://localhost:3001"):
+                 fabric_url: str = "http://localhost:3001", server_signer: str = "server"):
         if ledger_path is None:
             ledger_path = ROOT / "ledger" / "runs" / f"{run_id}.jsonl"
         self.ledger_path = Path(ledger_path)
@@ -58,6 +58,7 @@ class AnchoringService:
         self.agent = AnchorAgent(self.queue, agent_registry)
         self.run_id = run_id
         self.anchor_contributions = anchor_contributions
+        self.server_signer = server_signer
         self.preprocess_hash: str | None = None
         self.parent_hash: str | None = None
         self.parent_round = ""
@@ -111,8 +112,8 @@ class AnchoringService:
                 return block["block_hash"]
         raise RuntimeError(f"Transaction du registre introuvable après ancrage : {key}")
 
-    def anchor_initial_model(self, params: dict, metrics: dict) -> str:
-        digest = model_hash(params)
+    def anchor_initial_model(self, params: dict, metrics: dict, *, digest: str | None = None) -> str:
+        digest = digest or model_hash(params)
         payload = {
             "record_type": "model", "round_id": round_id(0), "round_index": 0,
             "parent_round_id": "", "model_hash": digest, "strategy": "init",
@@ -121,14 +122,14 @@ class AnchoringService:
         }
         if self.preprocess_hash is not None:
             payload["preprocess_hash"] = self.preprocess_hash
-        record = self._signed(payload, "server")
+        record = self._signed(payload, self.server_signer)
         tx = self._submit("model:r000", "model", 0, record)
         if tx:
             self.parent_hash, self.parent_round = digest, round_id(0)
         return tx
 
     def anchor_contribution(self, clinic: str, index: int, path: str | Path,
-                            n_samples: int) -> str:
+                            n_samples: int, *, artifact_hash: str | None = None) -> str:
         if not self.anchor_contributions:
             return ""
         if self.parent_hash is None:
@@ -138,7 +139,7 @@ class AnchoringService:
             "record_type": "contribution", "contribution_id": cid,
             "round_id": round_id(index), "round_index": index,
             "clinic_id": clinic, "n_samples": int(n_samples),
-            "update_hash": update_hash(load_params(path)),
+            "update_hash": artifact_hash or update_hash(load_params(path)),
             "base_model_hash": self.parent_hash,
             "privacy": {"mechanism": "none"},
         }, clinic)
@@ -160,8 +161,9 @@ class AnchoringService:
 
     def anchor_model(self, index: int, path: str | Path, metrics: dict,
                      strategy: str, retained: list[str], discarded: list[dict],
-                     clinic_ids: list[str], strategy_params: dict | None = None) -> str:
-        digest = model_hash(load_params(path))
+                     clinic_ids: list[str], strategy_params: dict | None = None,
+                     *, digest: str | None = None) -> str:
+        digest = digest or model_hash(load_params(path))
         audit_mode = "full" if self.anchor_contributions else "models_only"
         if not self.anchor_contributions:
             clinic_ids, retained, discarded = [], [], []
@@ -176,7 +178,7 @@ class AnchoringService:
         }
         if self.preprocess_hash is not None:
             payload["preprocess_hash"] = self.preprocess_hash
-        record = self._signed(payload, "server")
+        record = self._signed(payload, self.server_signer)
         tx = self._submit(f"model:{round_id(index)}", "model", index, record)
         if tx:
             self.parent_hash, self.parent_round = digest, round_id(index)

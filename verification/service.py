@@ -16,6 +16,8 @@ from crypto.pseudonyms import case_pseudo, load_key
 from crypto.signing import sign
 from federation.model import predict_proba
 from federation.params_io import load_params
+from federation.autoimmune import PreprocessContract
+from federation.random_forest import canonical_artifact_hash, manifest_hash, predict_proba_artifact, soft_vote
 from fingerprint import (explanation_hash, load_explanation, model_hash,
                          preprocessing_hash, save_explanation)
 from ledger.local import LocalLedger
@@ -116,12 +118,16 @@ class AuditService:
         round_dirs = [
             p for p in self.run_dir.iterdir()
             if p.is_dir() and p.name.startswith("r") and p.name[1:].isdigit()
-            and (p / "global_model.npz").is_file()
+            and ((p / "global_model.npz").is_file() or (p / "global_model.json").is_file())
         ]
         round_dirs.sort(key=lambda p: int(p.name[1:]), reverse=True)
         for rdir in round_dirs:
-            params = load_params(rdir / "global_model.npz")
-            digest = model_hash(params)
+            if (rdir / "global_model.json").is_file():
+                payload = json.loads((rdir / "global_model.json").read_text(encoding="utf-8"))
+                digest = manifest_hash(payload["manifest"])
+            else:
+                params = load_params(rdir / "global_model.npz")
+                digest = model_hash(params)
             history = self.registry.get_history(rdir.name)
             run_model_exists = False
             for block in history:
@@ -238,9 +244,12 @@ class AuditService:
             "contrib_tx": contrib_tx,
         }
 
-    def certify(self, params: dict) -> dict:
+    def certify(self, params: dict | None = None, *, digest: str | None = None) -> dict:
         """Vérifie la certification du modèle sur le registre actif (local ou Fabric)."""
-        digest = model_hash(params)
+        if digest is None:
+            if params is None:
+                raise ValueError("Paramètres ou empreinte de modèle requis.")
+            digest = model_hash(params)
 
         if self.backend == "local":
             model = next((item for item in self.models() if item["model_hash"] == digest), None)
@@ -315,39 +324,85 @@ class AuditService:
         round_name = str(row.get("round_id", ""))
         if self._is_model_pending_in_queue(round_name):
             raise CertificationError(f"Le modèle {round_name} est encore en file d'ancrage.")
-        model_path = self.run_dir / round_name / "global_model.npz"
-        if not model_path.is_file():
+        model_dir = self.run_dir / round_name
+        rf_path = model_dir / "global_model.json"
+        model_path = model_dir / "global_model.npz"
+        if not rf_path.is_file() and not model_path.is_file():
             raise CertificationError(f"Fichier de modèle introuvable pour {round_name}.")
-        params = load_params(model_path)
-        model_record = self.certify(params)
+        rf_manifest = None
+        if rf_path.is_file():
+            try:
+                rf_payload = json.loads(rf_path.read_text(encoding="utf-8"))
+                rf_manifest = rf_payload["manifest"]
+                digest = manifest_hash(rf_manifest)
+                if digest != rf_payload.get("model_hash"):
+                    raise CertificationError("Manifeste global modifié.")
+                if signer == "clinic_1":
+                    signer = "rf_simulated_client_1"
+                params = None
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                if isinstance(exc, CertificationError):
+                    raise
+                raise CertificationError(f"Manifeste Random Forest illisible : {exc}") from exc
+        else:
+            params = load_params(model_path)
+            digest = model_hash(params)
+        model_record = self.certify(params, digest=digest)
         if model_record["round_id"] != round_name:
             raise CertificationError("Le modèle certifié ne correspond pas au round demandé.")
+        if rf_manifest is not None:
+            artifact_check = self.verify_model_artifact(model_record)
+            if not artifact_check["valid"]:
+                raise CertificationError("Artefact Random Forest modifié : " + artifact_check["reason"])
         expected_preprocess_hash = model_record.get("preprocess_hash")
         if expected_preprocess_hash is None:
             raise CertificationError("Ce certificat ne lie pas les paramètres de prétraitement du diagnostic.")
         if actual_preprocess_hash != expected_preprocess_hash:
             raise CertificationError("Le prétraitement hors chaîne ne correspond pas à son empreinte certifiée.")
 
-        cols = meta["feature_columns"]
-        missing = [name for name in cols if name not in row]
-        if missing:
-            raise ValueError("Variables manquantes : " + ", ".join(missing[:5]))
-        x_raw = np.asarray([[float(row[name]) for name in cols]], dtype=np.float64)
-        mu = np.asarray([meta["means"][name] for name in cols], dtype=np.float64)
-        sd = np.asarray([meta["stds"][name] for name in cols], dtype=np.float64)
-        probabilities = predict_proba(params, (x_raw - mu) / sd)[0]
+        if rf_manifest is not None:
+            contract = PreprocessContract.from_dict(meta)
+            x = contract.transform(__import__("pandas").DataFrame([row]))
+            local_probabilities = []
+            weights = []
+            for client in rf_manifest["clients"]:
+                artifact_path = self.run_dir / round_name / client["artifact"]
+                local_probabilities.append(
+                    predict_proba_artifact(artifact_path, x, rf_manifest["classes"])
+                )
+                weights.append(float(rf_manifest["weights"][len(weights)]))
+            probabilities = soft_vote(local_probabilities, weights)[0]
+        else:
+            cols = meta["feature_columns"]
+            missing = [name for name in cols if name not in row]
+            if missing:
+                raise ValueError("Variables manquantes : " + ", ".join(missing[:5]))
+            x_raw = np.asarray([[float(row[name]) for name in cols]], dtype=np.float64)
+            mu = np.asarray([meta["means"][name] for name in cols], dtype=np.float64)
+            sd = np.asarray([meta["stds"][name] for name in cols], dtype=np.float64)
+            probabilities = predict_proba(params, (x_raw - mu) / sd)[0]
         predicted = int(np.argmax(probabilities))
         classes = meta["classes"]
-        rival = int(np.argsort(probabilities)[-2])
-        margin_weights = params["W"][:, predicted] - params["W"][:, rival]
-        contributions = ((x_raw[0] - mu) / sd) * margin_weights
-        top = sorted(zip(cols, contributions.tolist()), key=lambda item: abs(item[1]), reverse=True)[:5]
-        explanation = (
-            f"Classe prédite : {classes[predicted]} ({probabilities[predicted]:.1%}). "
-            f"Facteurs qui distinguent cette classe de {classes[rival]} : "
-            + "; ".join(f"{name} ({value:+.3f})" for name, value in top)
-            + ". Explication indicative du modèle linéaire, à interpréter par un clinicien."
-        )
+        if rf_manifest is not None:
+            probability_detail = "; ".join(
+                f"{name}: {probabilities[i]:.1%}" for i, name in enumerate(classes)
+            )
+            explanation = (
+                f"Ensemble Random Forest expérimental. Classe prédite : {classes[predicted]} "
+                f"({probabilities[predicted]:.1%}). Probabilités : {probability_detail}. "
+                "Ces probabilités ne représentent pas une certitude clinique."
+            )
+        else:
+            rival = int(np.argsort(probabilities)[-2])
+            margin_weights = params["W"][:, predicted] - params["W"][:, rival]
+            contributions = ((x_raw[0] - mu) / sd) * margin_weights
+            top = sorted(zip(cols, contributions.tolist()), key=lambda item: abs(item[1]), reverse=True)[:5]
+            explanation = (
+                f"Classe prédite : {classes[predicted]} ({probabilities[predicted]:.1%}). "
+                f"Facteurs qui distinguent cette classe de {classes[rival]} : "
+                + "; ".join(f"{name} ({value:+.3f})" for name, value in top)
+                + ". Explication indicative du modèle linéaire, à interpréter par un clinicien."
+            )
 
         pseudo_key = load_key(PRIVATE_DIR / "pseudo.key")
         pseudo = case_pseudo(row.get("case_pseudo", uuid.uuid4().hex), key=pseudo_key)
@@ -388,6 +443,7 @@ class AuditService:
         )
         return {"record": decision, "transaction_id": tx,
                 "anchor_status": sidecar["anchor_status"], "explanation": explanation,
+                "probabilities": {name: float(probabilities[i]) for i, name in enumerate(classes)},
                 "explanation_path": explanation_path, "model_path": model_path}
 
     def _get_decision_record(self, decision_id: str) -> dict | None:
@@ -423,6 +479,52 @@ class AuditService:
     def verify_model_artifact(self, model_record: dict) -> dict:
         """Recalcule l'empreinte des poids hors chaîne d'un round certifié."""
         round_name = model_record["round_id"]
+        round_dir = self.run_dir / round_name
+        manifest_path = round_dir / "global_model.json"
+        if manifest_path.is_file():
+            expected = model_record["model_hash"]
+            checks = []
+            try:
+                payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest = payload["manifest"]
+                actual = manifest_hash(manifest)
+                if actual != expected or payload.get("model_hash") != expected:
+                    raise ValueError("empreinte du manifeste différente du certificat")
+                for client in manifest["clients"]:
+                    artifact_path = round_dir / client["artifact"]
+                    artifact_actual = canonical_artifact_hash(artifact_path)
+                    checks.append({"client_id": client["client_id"],
+                                   "expected_hash": client["artifact_hash"],
+                                   "actual_hash": artifact_actual,
+                                   "valid": artifact_actual == client["artifact_hash"]})
+                preprocess_path = self.run_dir / "preprocess.json"
+                preprocess_actual = preprocessing_hash(
+                    json.loads(preprocess_path.read_text(encoding="utf-8"))
+                )
+                preprocess_valid = (
+                    preprocess_actual == manifest["preprocess_hash"]
+                    and preprocess_actual == model_record.get("preprocess_hash")
+                )
+                weights = np.asarray(manifest["weights"], dtype=float)
+                weight_valid = (
+                    len(weights) == len(manifest["clients"])
+                    and np.isfinite(weights).all() and (weights >= 0).all()
+                    and np.isclose(weights.sum(), 1.0)
+                    and np.allclose(weights, [c["n_samples"] / sum(x["n_samples"] for x in manifest["clients"])
+                                             for c in manifest["clients"]])
+                )
+                valid = all(c["valid"] for c in checks) and preprocess_valid and weight_valid
+                reason = "manifeste, modèles locaux, prétraitement et poids conformes" if valid else \
+                    "artefact local, prétraitement ou poids d'agrégation modifié"
+            except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+                actual, valid, reason = None, False, f"artefact RF illisible ou invalide : {exc}"
+                preprocess_actual, preprocess_valid, weight_valid = None, False, False
+            return {
+                "round_id": round_name, "model_path": str(manifest_path),
+                "valid": valid, "expected_hash": expected, "actual_hash": actual,
+                "preprocess_hash": preprocess_actual, "preprocess_valid": preprocess_valid,
+                "weights_valid": weight_valid, "client_checks": checks, "reason": reason,
+            }
         model_path = self.run_dir / round_name / "global_model.npz"
         expected = model_record["model_hash"]
         if not model_path.is_file():

@@ -1,0 +1,9 @@
+{
+  "name": "fedtrace-contract",
+  "version": "1.0.0",
+  "description": "Hyperledger Fabric chaincode for FedTrace signed provenance records",
+  "main": "index.js",
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": { "fabric-contract-api": "^2.5.8" }
+}

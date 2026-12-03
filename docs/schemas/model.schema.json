@@ -54,7 +54,8 @@
         "init",
         "fedavg",
         "robust_median",
-        "trimmed_mean"
+        "trimmed_mean",
+        "rf_soft_voting"
       ]
     },
     "strategy_params": {
@@ -104,7 +105,7 @@
       }
     },
     "signer": {
-      "const": "server"
+      "enum": ["server", "rf_server"]
     },
     "timestamp": {
       "type": "string",
