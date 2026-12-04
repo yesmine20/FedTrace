@@ -129,7 +129,8 @@ class AnchoringService:
         return tx
 
     def anchor_contribution(self, clinic: str, index: int, path: str | Path,
-                            n_samples: int, *, artifact_hash: str | None = None) -> str:
+                            n_samples: int, *, artifact_hash: str | None = None,
+                            base_model_hash: str | None = None) -> str:
         if not self.anchor_contributions:
             return ""
         if self.parent_hash is None:
@@ -140,7 +141,9 @@ class AnchoringService:
             "round_id": round_id(index), "round_index": index,
             "clinic_id": clinic, "n_samples": int(n_samples),
             "update_hash": artifact_hash or update_hash(load_params(path)),
-            "base_model_hash": self.parent_hash,
+            # FedAvg and distilled RF clients use the previous certified global
+            # model as their parent; RF consumes it as a probability teacher.
+            "base_model_hash": base_model_hash or self.parent_hash,
             "privacy": {"mechanism": "none"},
         }, clinic)
         return self._submit(cid, "contribution", index, record)

@@ -201,38 +201,38 @@ class FabricAgentAdapter:
 
     def anchor(self, idem_key: str, kind: str, record: dict) -> str:
         if not isinstance(record, dict):
-            return "rejected"
+            return "rejected: record must be a JSON object"
 
         try:
             if kind == "contribution":
                 if record.get("record_type") != "contribution":
-                    return "rejected"
+                    return "rejected: contribution record_type mismatch"
                 if idem_key != record.get("contribution_id"):
-                    return "rejected"
+                    return "rejected: contribution idempotency key mismatch"
                 self.registry.anchor_contribution(record)
 
             elif kind == "model":
                 if record.get("record_type") != "model":
-                    return "rejected"
+                    return "rejected: model record_type mismatch"
                 round_id = record.get("round_id")
                 if idem_key not in (round_id, f"model:{round_id}"):
-                    return "rejected"
+                    return "rejected: model idempotency key mismatch"
                 self.registry.anchor_model(record)
 
             elif kind == "decision":
                 if record.get("record_type") != "decision":
-                    return "rejected"
+                    return "rejected: decision record_type mismatch"
                 if idem_key != record.get("decision_id"):
-                    return "rejected"
+                    return "rejected: decision idempotency key mismatch"
                 self.registry.anchor_decision(record)
 
             else:
-                return "rejected"
+                return f"rejected: unsupported record kind {kind!r}"
 
             return "ok"
 
-        except ValueError:
-            return "rejected"
+        except ValueError as exc:
+            return f"rejected: {exc}"
 
 
 __all__ = ["FabricRegistryAdapter", "FabricAgentAdapter", "FabricChainVerification"]

@@ -17,7 +17,10 @@ from crypto.signing import sign
 from federation.model import predict_proba
 from federation.params_io import load_params
 from federation.autoimmune import PreprocessContract
-from federation.random_forest import canonical_artifact_hash, manifest_hash, predict_proba_artifact, soft_vote
+from federation.random_forest import (
+    canonical_artifact_hash, manifest_hash, median_vote,
+    predict_proba_artifact, soft_vote,
+)
 from fingerprint import (explanation_hash, load_explanation, model_hash,
                          preprocessing_hash, save_explanation)
 from ledger.local import LocalLedger
@@ -370,8 +373,14 @@ class AuditService:
                 local_probabilities.append(
                     predict_proba_artifact(artifact_path, x, rf_manifest["classes"])
                 )
-                weights.append(float(rf_manifest["weights"][len(weights)]))
-            probabilities = soft_vote(local_probabilities, weights)[0]
+            aggregation = rf_manifest.get("aggregation")
+            if aggregation == "probability_median":
+                probabilities = median_vote(local_probabilities)[0]
+            elif aggregation == "soft_voting_sample_weighted":
+                weights = [float(weight) for weight in rf_manifest.get("weights", [])]
+                probabilities = soft_vote(local_probabilities, weights)[0]
+            else:
+                raise CertificationError(f"Agrégation RF non prise en charge : {aggregation!r}.")
         else:
             cols = meta["feature_columns"]
             missing = [name for name in cols if name not in row]
@@ -505,14 +514,23 @@ class AuditService:
                     preprocess_actual == manifest["preprocess_hash"]
                     and preprocess_actual == model_record.get("preprocess_hash")
                 )
-                weights = np.asarray(manifest["weights"], dtype=float)
-                weight_valid = (
-                    len(weights) == len(manifest["clients"])
-                    and np.isfinite(weights).all() and (weights >= 0).all()
-                    and np.isclose(weights.sum(), 1.0)
-                    and np.allclose(weights, [c["n_samples"] / sum(x["n_samples"] for x in manifest["clients"])
-                                             for c in manifest["clients"]])
-                )
+                aggregation = manifest.get("aggregation")
+                if aggregation == "probability_median":
+                    weight_valid = "weights" not in manifest and len(manifest["clients"]) >= 3
+                elif aggregation == "soft_voting_sample_weighted":
+                    weights = np.asarray(manifest.get("weights", []), dtype=float)
+                    expected_weights = [
+                        c["n_samples"] / sum(x["n_samples"] for x in manifest["clients"])
+                        for c in manifest["clients"]
+                    ]
+                    weight_valid = (
+                        len(weights) == len(manifest["clients"])
+                        and np.isfinite(weights).all() and (weights >= 0).all()
+                        and np.isclose(weights.sum(), 1.0)
+                        and np.allclose(weights, expected_weights)
+                    )
+                else:
+                    weight_valid = False
                 valid = all(c["valid"] for c in checks) and preprocess_valid and weight_valid
                 reason = "manifeste, modèles locaux, prétraitement et poids conformes" if valid else \
                     "artefact local, prétraitement ou poids d'agrégation modifié"

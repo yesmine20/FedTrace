@@ -25,7 +25,16 @@ st.caption("Fédération locale, registre des empreintes et audit de provenance"
 st.warning("Outil expérimental de classification. Il ne remplace pas l'avis d'un professionnel de santé et les probabilités ne sont pas des certitudes cliniques.")
 
 with st.expander("Lancer une campagne Random Forest"):
-    st.write("Le dataset source n'indique pas l'établissement de chaque ligne. Les quatre clients sont des partitions simulées, pas des hôpitaux identifiés.")
+    st.write("Le dataset source n'indique pas l'établissement de chaque ligne. Les trois clients sont des partitions simulées, pas des hôpitaux identifiés.")
+    rf_rounds = st.number_input("Rounds RF", min_value=2, max_value=20, value=5, step=1)
+    rf_aggregation = st.selectbox(
+        "Agrégation globale",
+        options=("probability_median", "soft_voting_sample_weighted"),
+        format_func=lambda value: "Médiane robuste des probabilités" if value == "probability_median"
+        else "Moyenne pondérée par les effectifs",
+    )
+    rf_backend_label = st.selectbox("Registre", options=("local", "fabric"), index=0)
+    rf_fabric_url = st.text_input("URL API Fabric", value="http://localhost:3001")
     process = st.session_state.get("rf_experiment_process")
     if process is not None:
         status = "en cours" if process.poll() is None else f"terminé (code {process.returncode})"
@@ -35,8 +44,14 @@ with st.expander("Lancer une campagne Random Forest"):
         log_path = ROOT / "tmp" / f"rf_experiments_{stamp}.log"
         log_path.parent.mkdir(parents=True, exist_ok=True)
         stream = log_path.open("x", encoding="utf-8")
+        command = [
+            sys.executable, "-m", "measures.autoimmune_experiments",
+            "--clients", "3", "--rounds", str(int(rf_rounds)),
+            "--aggregation", rf_aggregation, "--backend", rf_backend_label,
+            "--fabric-url", rf_fabric_url,
+        ]
         process = subprocess.Popen(
-            [sys.executable, "-m", "measures.autoimmune_experiments"],
+            command,
             cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
         )
         st.session_state["rf_experiment_process"] = process
@@ -124,14 +139,43 @@ with tab_dataset:
                     row[metric] = f"{values[metric]['mean']:.3f} ± {values[metric]['stdev']:.3f}"
             summary_rows.append(row)
         st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
+        if exp.get("round_metrics"):
+            aggregation = exp.get("federation", {}).get("aggregation", "probability_median")
+            selected_key = (
+                "soft_voting_probability_median" if aggregation == "probability_median"
+                else "soft_voting_sample_weighted"
+            )
+            round_rows = []
+            for round_id, values in exp["round_metrics"].items():
+                metrics = values[selected_key]
+                round_rows.append({
+                    "Round": round_id,
+                    "Arbres par clinique": values["trees_per_client"],
+                    "Clinique 1 pseudo-labels": values["pseudo_labels_by_client"][0],
+                    "Clinique 2 pseudo-labels": values["pseudo_labels_by_client"][1],
+                    "Clinique 3 pseudo-labels": values["pseudo_labels_by_client"][2],
+                    "Accuracy": metrics["accuracy"],
+                    "Précision macro": metrics["precision_macro"],
+                    "Recall macro": metrics["recall_macro"],
+                    "F1 macro": metrics["f1_macro"],
+                })
+            st.subheader("Progression du modèle global par round")
+            st.caption(f"À partir de r002, le global du round précédent sert de professeur. Les pseudo-labels par clinique sont affichés ci-dessous. Métriques des artefacts de la graine {exp.get('federation', {}).get('artifact_model_seed', 42)}.")
+            st.dataframe(pd.DataFrame(round_rows), use_container_width=True, hide_index=True)
         chart = RUNS / run_id / "comparison_f1_macro.png"
         if chart.is_file():
             st.image(str(chart), caption="F1 macro sur le même test ; moyenne et écart-type entre graines")
+        aggregation = exp.get("federation", {}).get("aggregation", "soft_voting_sample_weighted")
+        if aggregation not in ("probability_median", "soft_voting_sample_weighted"):
+            aggregation = "soft_voting_sample_weighted"
         for filename, caption in (
-            ("recall_by_class.png", "Recall par classe, moyenne sur les graines"),
-            ("confusion_soft_voting.png", "Matrice de confusion Soft Voting (graine 1)"),
+            (f"recall_by_class_{aggregation}.png", f"Recall par classe — {aggregation}"),
+            (f"confusion_{aggregation}.png", f"Matrice de confusion — {aggregation}"),
         ):
             plot = RUNS / run_id / filename
+            if not plot.is_file() and aggregation == "soft_voting_sample_weighted":
+                legacy_name = "recall_by_class.png" if filename.startswith("recall_") else "confusion_soft_voting.png"
+                plot = RUNS / run_id / legacy_name
             if plot.is_file():
                 st.image(str(plot), caption=caption)
         st.subheader("Répartition simulée des labels par client")

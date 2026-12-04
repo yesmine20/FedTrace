@@ -101,9 +101,12 @@ class AnchorQueue:
 
     def mark_rejected(self, idem_key, reason):
         """Refus definitif du registre : inutile de rejouer, mais rien n'est efface."""
+        message = str(reason)
+        if not message.startswith("rejected:"):
+            message = "rejected: " + message
         self.db.execute(
             "UPDATE anchors SET status='failed', last_error=? WHERE idem_key=?",
-            ("rejected: " + str(reason), idem_key),
+            (message, idem_key),
         )
         self.db.commit()
 

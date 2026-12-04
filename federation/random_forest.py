@@ -138,6 +138,35 @@ def soft_vote(probabilities: list[np.ndarray], weights: list[float]) -> np.ndarr
     return result
 
 
+def median_vote(probabilities: list[np.ndarray]) -> np.ndarray:
+    """Coordinate-wise median of client probabilities, renormalized per row.
+
+    A component-wise median can produce an all-zero row when clients strongly
+    disagree. In that edge case, fall back to the arithmetic mean for that row
+    so callers still receive a valid probability distribution.
+    """
+    if len(probabilities) < 3:
+        raise ValueError("La médiane robuste requiert au moins trois clients.")
+    arrays = [np.asarray(prob, dtype=np.float64) for prob in probabilities]
+    shape = arrays[0].shape
+    if len(shape) != 2 or shape[1] < 2:
+        raise ValueError("Les probabilités doivent être des matrices 2D multiclasses.")
+    for prob in arrays:
+        if prob.shape != shape or not np.isfinite(prob).all() or (prob < 0).any() or (prob > 1).any():
+            raise ValueError("Matrices de probabilités incompatibles ou invalides.")
+        if not np.allclose(prob.sum(axis=1), 1.0, atol=1e-6):
+            raise ValueError("Les probabilités d'un client ne somment pas à 1.")
+
+    result = np.median(np.stack(arrays, axis=0), axis=0)
+    totals = result.sum(axis=1, keepdims=True)
+    invalid = totals[:, 0] <= np.finfo(np.float64).eps
+    if np.any(invalid):
+        result[invalid] = np.mean(np.stack(arrays, axis=0)[:, invalid, :], axis=0)
+        totals = result.sum(axis=1, keepdims=True)
+    result /= totals
+    return result
+
+
 def manifest_hash(manifest: dict) -> str:
     encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
     return hashlib.sha256(b"FedTrace SoftVoting manifest v1\0" + encoded).hexdigest()

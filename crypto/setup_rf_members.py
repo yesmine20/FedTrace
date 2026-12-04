@@ -9,6 +9,7 @@ from crypto.signing import generate_keypair
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE_DIR = ROOT / "secrets"
 MEMBERS_FILE = ROOT / "ledger" / "members.json"
+FABRIC_REGISTRATION_FILE = ROOT / "ledger" / "rf_fabric_registration.json"
 
 
 def main() -> None:
@@ -31,7 +32,16 @@ def main() -> None:
             stream.write(private)
         members[name] = {"public_key": public, **info}
     MEMBERS_FILE.write_text(json.dumps(members, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print("Identités RF prêtes; les identités FedTrace historiques n'ont pas été modifiées.")
+    registration = [
+        {"member_id": name, "public_key_hex": members[name]["public_key"],
+         "roles": members[name]["allowed_types"]}
+        for name in additions
+    ]
+    FABRIC_REGISTRATION_FILE.write_text(
+        json.dumps(registration, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    print("Identités applicatives RF prêtes; aucune inscription Fabric n'a été effectuée.")
+    print(f"Inscrivez les membres avec un administrateur Fabric à partir de : {FABRIC_REGISTRATION_FILE}")
 
 
 if __name__ == "__main__":

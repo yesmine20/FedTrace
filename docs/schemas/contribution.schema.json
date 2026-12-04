@@ -13,7 +13,11 @@
     "clinic_id": {"type": "string", "pattern": "^(clinic_[0-9]+|rf_simulated_client_[0-9]+)$"},
     "n_samples": {"type": "integer", "minimum": 1},
     "update_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "base_model_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "base_model_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Empreinte du modèle parent utilisé pour produire la contribution; FedAvg référence le global parent et les rounds RF distillés référencent le modèle global professeur précédent."
+    },
     "privacy": {
       "type": "object",
       "additionalProperties": false,

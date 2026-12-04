@@ -55,7 +55,9 @@
         "fedavg",
         "robust_median",
         "trimmed_mean",
-        "rf_soft_voting"
+        "rf_soft_voting",
+        "rf_probability_median",
+        "rf_soft_voting_sample_weighted"
       ]
     },
     "strategy_params": {
