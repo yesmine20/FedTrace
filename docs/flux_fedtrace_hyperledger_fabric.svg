@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc">
+  <title id="title">FedTrace — flux de bout en bout et place d’Hyperledger Fabric</title>
+  <desc id="desc">Schéma de l’apprentissage fédéré, de l’ancrage des preuves, du diagnostic et de l’audit. Le registre local est le backend par défaut ; Fabric est une cible permissionnée avec un adaptateur disponible mais sans réseau ni chaincode déployés.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f7f9fc"/><stop offset="1" stop-color="#edf2f8"/></linearGradient>
+    <linearGradient id="navy" x2="1" y2="1"><stop stop-color="#173b63"/><stop offset="1" stop-color="#245b85"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#16324f" flood-opacity=".11"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#54718c"/></marker>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#159477"/></marker>
+    <style>
+      text{font-family:Inter,Segoe UI,Arial,sans-serif;fill:#17324b}.title{font-size:34px;font-weight:750}.subtitle{font-size:16px;fill:#5d7286}.section{font-size:17px;font-weight:750;letter-spacing:.5px}.h{font-size:19px;font-weight:700}.body{font-size:15px;fill:#40586d}.small{font-size:13px;fill:#536a7e}.tiny{font-size:12px;fill:#536a7e}.white{fill:#fff}.bold{font-weight:700}.box{fill:#fff;stroke:#d8e2ec;stroke-width:1.5;rx:16;filter:url(#shadow)}.line{fill:none;stroke:#54718c;stroke-width:2.5;marker-end:url(#arrow)}.greenline{fill:none;stroke:#159477;stroke-width:2.6;marker-end:url(#arrowGreen)}
+    </style>
+  </defs>
+  <rect width="1600" height="1120" fill="url(#bg)"/>
+  <text x="64" y="66" class="title">FedTrace : du calcul local à la preuve vérifiable</text>
+  <text x="66" y="96" class="subtitle">Flux d’apprentissage fédéré, ancrage des preuves et rôle réel d’Hyperledger Fabric dans ce prototype</text>
+
+  <!-- Main flow -->
+  <text x="64" y="145" class="section">1  APPRENTISSAGE FÉDÉRÉ</text>
+  <rect x="64" y="165" width="310" height="280" class="box"/>
+  <text x="88" y="201" class="h">Cliniques simulées</text>
+  <text x="88" y="226" class="body">3 processus clients sur un poste</text>
+  <g>
+    <rect x="88" y="248" width="262" height="48" rx="10" fill="#eef5fb" stroke="#d5e3ef"/>
+    <circle cx="111" cy="272" r="10" fill="#3b82a0"/><text x="132" y="278" class="body bold">Données synthétiques locales</text>
+    <rect x="88" y="307" width="262" height="48" rx="10" fill="#eef5fb" stroke="#d5e3ef"/>
+    <circle cx="111" cy="331" r="10" fill="#3b82a0"/><text x="132" y="337" class="body bold">Entraînement local du modèle</text>
+    <rect x="88" y="366" width="262" height="54" rx="10" fill="#fff7e9" stroke="#f0d9ad"/>
+    <text x="104" y="390" class="small bold">Sortie : mise à jour des poids</text><text x="104" y="409" class="small">Fichier .npz conservé hors registre</text>
+  </g>
+  <rect x="435" y="165" width="350" height="280" class="box"/>
+  <text x="459" y="201" class="h">Serveur fédérateur</text>
+  <text x="459" y="228" class="body">1. Reçoit les mises à jour</text>
+  <text x="459" y="255" class="body">2. Vérifie puis ancre chaque contribution</text>
+  <text x="459" y="282" class="body">3. Agrège : FedAvg ou médiane robuste</text>
+  <text x="459" y="309" class="body">4. Ancre le modèle global et ses métriques</text>
+  <rect x="459" y="333" width="302" height="83" rx="12" fill="#eef7f4" stroke="#bfe3d7"/>
+  <text x="477" y="357" class="small bold">Avant agrégation certifiée :</text>
+  <text x="477" y="379" class="small">les preuves des contributions doivent</text>
+  <text x="477" y="399" class="small">être confirmées par le registre.</text>
+  <rect x="850" y="165" width="300" height="280" class="box"/>
+  <text x="874" y="201" class="h">Ancrage des preuves</text>
+  <text x="874" y="231" class="body">Contribution signée</text>
+  <text x="874" y="253" class="small">clinique · round · parent · hash update</text>
+  <path d="M874 269H1125" stroke="#e0e8ef"/>
+  <text x="874" y="296" class="body">Modèle signé par le serveur</text>
+  <text x="874" y="318" class="small">hash modèle · stratégie · liens · métriques</text>
+  <path d="M874 334H1125" stroke="#e0e8ef"/>
+  <text x="874" y="361" class="body">Décision signée par une clinique</text>
+  <text x="874" y="383" class="small">pseudonyme · résultat · hash explication</text>
+  <rect x="874" y="399" width="250" height="26" rx="13" fill="#eaf1f8"/><text x="891" y="417" class="tiny bold">SHA-256 + signatures Ed25519</text>
+  <rect x="1215" y="165" width="320" height="280" class="box"/>
+  <text x="1239" y="201" class="h">Interface &amp; audit</text>
+  <text x="1239" y="233" class="body">Vérifie la chaîne de provenance</text>
+  <text x="1239" y="261" class="body">Certifie l’empreinte du modèle</text>
+  <text x="1239" y="289" class="body">Produit un diagnostic après contrôle</text>
+  <text x="1239" y="317" class="body">Vérifie poids et explication</text>
+  <rect x="1239" y="345" width="270" height="70" rx="12" fill="#f5f1fb" stroke="#ded3ee"/>
+  <text x="1257" y="371" class="small bold">Cas, poids et explication :</text>
+  <text x="1257" y="393" class="small">restent hors chaîne (off-chain)</text>
+  <path d="M374 301H425" class="line"/><text x="377" y="286" class="tiny">mises à jour</text>
+  <path d="M785 301H840" class="greenline"/><text x="788" y="286" class="tiny">preuves</text>
+  <path d="M1150 301H1205" class="line"/><text x="1154" y="286" class="tiny">lecture / contrôle</text>
+
+  <!-- storage distinction -->
+  <rect x="64" y="474" width="1471" height="92" rx="15" fill="#eaf0f6" stroke="#d6e0e9"/>
+  <text x="88" y="507" class="section">À RETENIR</text>
+  <text x="250" y="505" class="body bold">Sur le registre : empreintes, métadonnées minimales et signatures.</text>
+  <text x="250" y="535" class="body">Hors registre : données patient, poids du modèle, fichiers d’explication et artefacts de run.</text>
+
+  <!-- Fabric placement -->
+  <text x="64" y="620" class="section">2  OÙ SE PLACE HYPERLEDGER FABRIC ?</text>
+  <rect x="64" y="644" width="470" height="284" rx="18" fill="#fff" stroke="#d8e2ec" stroke-width="1.5" filter="url(#shadow)"/>
+  <rect x="64" y="644" width="470" height="48" rx="18" fill="url(#navy)"/>
+  <path d="M64 674h470v18H64z" fill="url(#navy)"/>
+  <text x="88" y="675" class="h white">Aujourd’hui : backend par défaut</text>
+  <text x="91" y="728" class="body bold">Registre local JSONL chaîné par hash</text>
+  <text x="91" y="756" class="body">Exécutable hors ligne, vérifie schémas,</text>
+  <text x="91" y="780" class="body">signatures et liens de provenance.</text>
+  <rect x="91" y="807" width="416" height="84" rx="12" fill="#fff7e9" stroke="#eed9b0"/>
+  <text x="110" y="835" class="small bold">C’est le registre réellement utilisé par défaut.</text>
+  <text x="110" y="858" class="small">Pas de consensus distribué ni de garanties</text>
+  <text x="110" y="878" class="small">contre l’administrateur de la machine.</text>
+
+  <rect x="565" y="644" width="970" height="284" rx="18" fill="#fff" stroke="#a9d8ca" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="565" y="644" width="970" height="48" rx="18" fill="#147c69"/>
+  <path d="M565 674h970v18H565z" fill="#147c69"/>
+  <text x="589" y="675" class="h white">Cible consortium : Hyperledger Fabric</text>
+  <text x="595" y="728" class="body bold">Même interface d’ancrage → adaptateur Fabric → API HTTP Node.js → réseau Fabric permissionné</text>
+  <rect x="595" y="749" width="252" height="95" rx="12" fill="#edf7f4" stroke="#c6e4da"/>
+  <text x="613" y="777" class="small bold">Ce qui est présent</text>
+  <text x="613" y="800" class="small">Adaptateur Python et choix</text><text x="613" y="821" class="small">de backend configurables.</text>
+  <path d="M852 796H881" class="greenline"/>
+  <rect x="890" y="749" width="275" height="95" rx="12" fill="#f1f5fa" stroke="#d5e0ea"/>
+  <text x="908" y="777" class="small bold">Ce que Fabric apporterait</text>
+  <text x="908" y="800" class="small">Identités consortium, politiques</text><text x="908" y="821" class="small">d’écriture et historique partagé.</text>
+  <path d="M1170 796H1197" class="greenline"/>
+  <rect x="1205" y="749" width="300" height="95" rx="12" fill="#fff2f0" stroke="#f0ceca"/>
+  <text x="1223" y="777" class="small bold">Limite actuelle</text>
+  <text x="1223" y="800" class="small">Réseau et chaincode Fabric</text><text x="1223" y="821" class="small">non déployés dans ce livrable.</text>
+  <text x="595" y="886" class="small">Le mode Fabric est une voie d’intégration prévue ; le déploiement multi-organisation reste une étape suivante.</text>
+
+  <!-- resilience footer -->
+  <rect x="64" y="960" width="1471" height="108" rx="16" fill="#173b63"/>
+  <text x="91" y="997" class="section white">PANNES &amp; REPRISE</text>
+  <text x="300" y="996" class="body white">Les écritures sont d’abord conservées dans une file SQLite. Si le registre est indisponible, le round s’arrête avant l’agrégation certifiée.</text>
+  <text x="300" y="1028" class="body white">Après rétablissement, les preuves peuvent être rejouées ; le calcul fédéré interrompu doit être relancé comme un nouveau run.</text>
+  <text x="64" y="1097" class="tiny">FedTrace · schéma basé sur l’implémentation et la documentation du dépôt · prototype pédagogique, données synthétiques</text>
+</svg>

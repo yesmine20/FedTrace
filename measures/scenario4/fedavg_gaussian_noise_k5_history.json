@@ -1,0 +1,291 @@
+[
+  {
+    "round": 0,
+    "strategy": "init",
+    "loss": 1.7917594692280547,
+    "retained": [],
+    "discarded": {},
+    "accuracy_6": 0.17517985611510792,
+    "accuracy_normal": 0.8658273381294964
+  },
+  {
+    "round": 1,
+    "strategy": "fedavg",
+    "loss": 1.626087721741782,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.302158273381295,
+    "accuracy_normal": 0.9730215827338129
+  },
+  {
+    "round": 2,
+    "strategy": "fedavg",
+    "loss": 1.5436581512215943,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.2881294964028777,
+    "accuracy_normal": 0.9532374100719424
+  },
+  {
+    "round": 3,
+    "strategy": "fedavg",
+    "loss": 1.5315164363204654,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.32697841726618704,
+    "accuracy_normal": 0.9579136690647482
+  },
+  {
+    "round": 4,
+    "strategy": "fedavg",
+    "loss": 1.5253816829888538,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.27733812949640285,
+    "accuracy_normal": 0.9773381294964029
+  },
+  {
+    "round": 5,
+    "strategy": "fedavg",
+    "loss": 1.4982614046117455,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.2971223021582734,
+    "accuracy_normal": 0.9841726618705036
+  },
+  {
+    "round": 6,
+    "strategy": "fedavg",
+    "loss": 1.5071079741316582,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.2841726618705036,
+    "accuracy_normal": 0.9881294964028777
+  },
+  {
+    "round": 7,
+    "strategy": "fedavg",
+    "loss": 1.5080700559024205,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.2798561151079137,
+    "accuracy_normal": 0.9888489208633093
+  },
+  {
+    "round": 8,
+    "strategy": "fedavg",
+    "loss": 1.5058309497971945,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.26007194244604315,
+    "accuracy_normal": 0.9924460431654676
+  },
+  {
+    "round": 9,
+    "strategy": "fedavg",
+    "loss": 1.4939260971288708,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.29244604316546763,
+    "accuracy_normal": 0.9931654676258993
+  },
+  {
+    "round": 10,
+    "strategy": "fedavg",
+    "loss": 1.49565544824708,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.2992805755395683,
+    "accuracy_normal": 0.9913669064748202
+  },
+  {
+    "round": 11,
+    "strategy": "fedavg",
+    "loss": 1.4942219885404255,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.30071942446043165,
+    "accuracy_normal": 0.9920863309352518
+  },
+  {
+    "round": 12,
+    "strategy": "fedavg",
+    "loss": 1.50157369368945,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3014388489208633,
+    "accuracy_normal": 0.9910071942446043
+  },
+  {
+    "round": 13,
+    "strategy": "fedavg",
+    "loss": 1.5123520740207745,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3133093525179856,
+    "accuracy_normal": 0.9910071942446043
+  },
+  {
+    "round": 14,
+    "strategy": "fedavg",
+    "loss": 1.5157173837358027,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.32410071942446045,
+    "accuracy_normal": 0.9928057553956835
+  },
+  {
+    "round": 15,
+    "strategy": "fedavg",
+    "loss": 1.5144063521306295,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.320863309352518,
+    "accuracy_normal": 0.9942446043165467
+  },
+  {
+    "round": 16,
+    "strategy": "fedavg",
+    "loss": 1.5238022817710977,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3183453237410072,
+    "accuracy_normal": 0.9949640287769784
+  },
+  {
+    "round": 17,
+    "strategy": "fedavg",
+    "loss": 1.517143705122802,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.32841726618705036,
+    "accuracy_normal": 0.9938848920863309
+  },
+  {
+    "round": 18,
+    "strategy": "fedavg",
+    "loss": 1.5120584288046204,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3384892086330935,
+    "accuracy_normal": 0.99568345323741
+  },
+  {
+    "round": 19,
+    "strategy": "fedavg",
+    "loss": 1.5136572285367735,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3169064748201439,
+    "accuracy_normal": 0.99568345323741
+  },
+  {
+    "round": 20,
+    "strategy": "fedavg",
+    "loss": 1.5072853922141332,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.30935251798561153,
+    "accuracy_normal": 0.9949640287769784
+  }
+]

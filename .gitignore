@@ -1,21 +1,31 @@
-offchain/
+# Donnees et sorties generees localement
 data/raw/
-__pycache__/
-*.pyc
-.venv/
+data/clinic_*/
+data/test/
+data/external/*.xlsx
+offchain/
 ledger/chain.jsonl
-@"
-.venv/
-.venv312/
+ledger/runs/
+tmp/
+backup_tests/*.npz
+tests_falsifies/*.npz
+*.sqlite
+*.db
+
+# Cles et configuration locale
+secrets/
+keys/
+.env
+.streamlit/secrets.toml
+
+# Python et environnements virtuels
 __pycache__/
 *.py[cod]
 .pytest_cache/
-.streamlit/secrets.toml
-.env
 .venv/
+.venv312/
 venv/
-__pycache__/
-*.py[cod]
-.env
+
+# Editeurs
 .idea/
 .vscode/

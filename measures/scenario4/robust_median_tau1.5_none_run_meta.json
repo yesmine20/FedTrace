@@ -1,0 +1,13 @@
+{
+  "run_id": "20261113_225719_robust_median_tau1.5",
+  "started_at": "2026-11-13T21:57:19.794262+00:00",
+  "strategy": "robust_median",
+  "tau": 1.5,
+  "hyperparameters": {
+    "n_rounds": 20,
+    "lr": 0.1,
+    "local_epochs": 5,
+    "l2": 0.1,
+    "seed": 42
+  }
+}

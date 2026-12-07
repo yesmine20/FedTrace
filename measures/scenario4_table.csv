@@ -1,0 +1,14 @@
+attaque,force,strategie,tau,acc6_final,accN_final,perte_finale,rounds_ecartes,rounds,run_id
+none,-,fedavg,,0.3097,0.9964,1.514,0,20,20261114_233352_640274_fedavg
+none,-,robust_median,1.5,0.3097,0.9964,1.514,0,20,20261113_225719_robust_median_tau1.5
+sign_inversion,1,fedavg,,0.2676,0.9176,2.1482,0,20,20261114_234740_456958_fedavg_sign_inversion_clinic_3_r1
+sign_inversion,1,robust_median,1.5,0.3324,0.995,1.6102,12,20,20261114_234547_590130_robust_median_tau1.5_sign_inversion_clinic_3_r1
+sign_inversion,5,fedavg,,0.0446,0.1763,50.9311,0,20,20261114_234327_661371_fedavg_sign_inversion_clinic_3_r1
+sign_inversion,5,robust_median,1.5,0.3317,0.9968,1.5664,20,20,20261114_233421_302141_robust_median_tau1.5_sign_inversion_clinic_3_r1
+gaussian_noise,1,robust_median,1.5,0.3176,0.9968,1.5095,1,20,20261114_234245_574367_robust_median_tau1.5_gaussian_noise_clinic_3_r1
+gaussian_noise,5,fedavg,,0.3094,0.995,1.5073,0,20,20261114_233521_158165_fedavg_gaussian_noise_clinic_3_r1
+gaussian_noise,5,robust_median,1.5,0.3317,0.9968,1.5664,20,20,20261114_233524_391987_robust_median_tau1.5_gaussian_noise_clinic_3_r1
+label_flip,0.3,fedavg,,0.3291,0.9975,1.534,0,20,20261114_233539_717985_fedavg_label_flip_clinic_3_r1
+label_flip,0.3,robust_median,1.5,0.3291,0.9975,1.534,0,20,20261114_233543_086506_robust_median_tau1.5_label_flip_clinic_3_r1
+label_flip,1,fedavg,,0.3306,0.9885,1.633,0,20,20261114_235020_905685_fedavg_label_flip_clinic_3_r1
+label_flip,1,robust_median,1.5,0.3317,0.9968,1.5664,20,20,20261114_235024_109834_robust_median_tau1.5_label_flip_clinic_3_r1

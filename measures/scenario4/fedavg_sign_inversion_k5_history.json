@@ -1,0 +1,291 @@
+[
+  {
+    "round": 0,
+    "strategy": "init",
+    "loss": 1.7917594692280547,
+    "retained": [],
+    "discarded": {},
+    "accuracy_6": 0.17517985611510792,
+    "accuracy_normal": 0.8658273381294964
+  },
+  {
+    "round": 1,
+    "strategy": "fedavg",
+    "loss": 2.061167325488791,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.10323741007194244,
+    "accuracy_normal": 0.3172661870503597
+  },
+  {
+    "round": 2,
+    "strategy": "fedavg",
+    "loss": 2.646534460245539,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.09172661870503597,
+    "accuracy_normal": 0.2805755395683453
+  },
+  {
+    "round": 3,
+    "strategy": "fedavg",
+    "loss": 3.5798770452937547,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.08309352517985612,
+    "accuracy_normal": 0.26115107913669067
+  },
+  {
+    "round": 4,
+    "strategy": "fedavg",
+    "loss": 4.885774271881007,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.07805755395683453,
+    "accuracy_normal": 0.24532374100719426
+  },
+  {
+    "round": 5,
+    "strategy": "fedavg",
+    "loss": 6.541430171875237,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.07014388489208633,
+    "accuracy_normal": 0.22446043165467625
+  },
+  {
+    "round": 6,
+    "strategy": "fedavg",
+    "loss": 8.478811964952857,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.06294964028776978,
+    "accuracy_normal": 0.20863309352517986
+  },
+  {
+    "round": 7,
+    "strategy": "fedavg",
+    "loss": 10.615563900653694,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.058992805755395686,
+    "accuracy_normal": 0.1974820143884892
+  },
+  {
+    "round": 8,
+    "strategy": "fedavg",
+    "loss": 12.903785959826221,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.05575539568345324,
+    "accuracy_normal": 0.19028776978417267
+  },
+  {
+    "round": 9,
+    "strategy": "fedavg",
+    "loss": 15.324038041976397,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.05287769784172662,
+    "accuracy_normal": 0.18345323741007194
+  },
+  {
+    "round": 10,
+    "strategy": "fedavg",
+    "loss": 17.869114053275737,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.051798561151079135,
+    "accuracy_normal": 0.18093525179856115
+  },
+  {
+    "round": 11,
+    "strategy": "fedavg",
+    "loss": 20.538457416034817,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.05071942446043166,
+    "accuracy_normal": 0.17913669064748203
+  },
+  {
+    "round": 12,
+    "strategy": "fedavg",
+    "loss": 23.33481553322105,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.050359712230215826,
+    "accuracy_normal": 0.17697841726618704
+  },
+  {
+    "round": 13,
+    "strategy": "fedavg",
+    "loss": 26.262446092773715,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.04892086330935252,
+    "accuracy_normal": 0.17625899280575538
+  },
+  {
+    "round": 14,
+    "strategy": "fedavg",
+    "loss": 29.326454897388622,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.04784172661870503,
+    "accuracy_normal": 0.17553956834532375
+  },
+  {
+    "round": 15,
+    "strategy": "fedavg",
+    "loss": 32.53257847920464,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.046762589928057555,
+    "accuracy_normal": 0.17553956834532375
+  },
+  {
+    "round": 16,
+    "strategy": "fedavg",
+    "loss": 35.88709490516329,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.04568345323741007,
+    "accuracy_normal": 0.17553956834532375
+  },
+  {
+    "round": 17,
+    "strategy": "fedavg",
+    "loss": 39.39677102748605,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.04568345323741007,
+    "accuracy_normal": 0.17553956834532375
+  },
+  {
+    "round": 18,
+    "strategy": "fedavg",
+    "loss": 43.06882725214222,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.04568345323741007,
+    "accuracy_normal": 0.17625899280575538
+  },
+  {
+    "round": 19,
+    "strategy": "fedavg",
+    "loss": 46.910918062773966,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.044964028776978415,
+    "accuracy_normal": 0.17625899280575538
+  },
+  {
+    "round": 20,
+    "strategy": "fedavg",
+    "loss": 50.93112730060506,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.04460431654676259,
+    "accuracy_normal": 0.17625899280575538
+  }
+]

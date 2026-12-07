@@ -1,0 +1,291 @@
+[
+  {
+    "round": 0,
+    "strategy": "init",
+    "loss": 1.7917594692280547,
+    "retained": [],
+    "discarded": {},
+    "accuracy_6": 0.17517985611510792,
+    "accuracy_normal": 0.8658273381294964
+  },
+  {
+    "round": 1,
+    "strategy": "fedavg",
+    "loss": 1.7075635266117892,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3122302158273381,
+    "accuracy_normal": 0.956115107913669
+  },
+  {
+    "round": 2,
+    "strategy": "fedavg",
+    "loss": 1.6617896743606246,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.312589928057554,
+    "accuracy_normal": 0.9589928057553957
+  },
+  {
+    "round": 3,
+    "strategy": "fedavg",
+    "loss": 1.6406087635046305,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.31115107913669066,
+    "accuracy_normal": 0.9589928057553957
+  },
+  {
+    "round": 4,
+    "strategy": "fedavg",
+    "loss": 1.6348439670551036,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.30755395683453235,
+    "accuracy_normal": 0.9575539568345324
+  },
+  {
+    "round": 5,
+    "strategy": "fedavg",
+    "loss": 1.6391791158228501,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3061151079136691,
+    "accuracy_normal": 0.9575539568345324
+  },
+  {
+    "round": 6,
+    "strategy": "fedavg",
+    "loss": 1.6506006375828783,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3064748201438849,
+    "accuracy_normal": 0.9586330935251799
+  },
+  {
+    "round": 7,
+    "strategy": "fedavg",
+    "loss": 1.6673652579005098,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.30719424460431655,
+    "accuracy_normal": 0.9597122302158273
+  },
+  {
+    "round": 8,
+    "strategy": "fedavg",
+    "loss": 1.6884376821010585,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.30935251798561153,
+    "accuracy_normal": 0.9618705035971223
+  },
+  {
+    "round": 9,
+    "strategy": "fedavg",
+    "loss": 1.713187479878522,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.30863309352517987,
+    "accuracy_normal": 0.9615107913669064
+  },
+  {
+    "round": 10,
+    "strategy": "fedavg",
+    "loss": 1.7412151763377388,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3057553956834532,
+    "accuracy_normal": 0.9629496402877697
+  },
+  {
+    "round": 11,
+    "strategy": "fedavg",
+    "loss": 1.7722429995189042,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.30467625899280576,
+    "accuracy_normal": 0.9643884892086331
+  },
+  {
+    "round": 12,
+    "strategy": "fedavg",
+    "loss": 1.8060415958821623,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.3053956834532374,
+    "accuracy_normal": 0.9647482014388489
+  },
+  {
+    "round": 13,
+    "strategy": "fedavg",
+    "loss": 1.842383295521468,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.308273381294964,
+    "accuracy_normal": 0.9640287769784173
+  },
+  {
+    "round": 14,
+    "strategy": "fedavg",
+    "loss": 1.8810220309356658,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.310431654676259,
+    "accuracy_normal": 0.9633093525179857
+  },
+  {
+    "round": 15,
+    "strategy": "fedavg",
+    "loss": 1.921699052044446,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.31151079136690646,
+    "accuracy_normal": 0.9622302158273381
+  },
+  {
+    "round": 16,
+    "strategy": "fedavg",
+    "loss": 1.9641644849202453,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.30755395683453235,
+    "accuracy_normal": 0.9593525179856115
+  },
+  {
+    "round": 17,
+    "strategy": "fedavg",
+    "loss": 2.008200228476155,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.2989208633093525,
+    "accuracy_normal": 0.9496402877697842
+  },
+  {
+    "round": 18,
+    "strategy": "fedavg",
+    "loss": 2.0536344865496154,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.29244604316546763,
+    "accuracy_normal": 0.9417266187050359
+  },
+  {
+    "round": 19,
+    "strategy": "fedavg",
+    "loss": 2.10034352086599,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.27697841726618705,
+    "accuracy_normal": 0.9258992805755396
+  },
+  {
+    "round": 20,
+    "strategy": "fedavg",
+    "loss": 2.1482402886003267,
+    "retained": [
+      "clinic_1",
+      "clinic_2",
+      "clinic_3"
+    ],
+    "discarded": [],
+    "distances": {},
+    "accuracy_6": 0.26762589928057556,
+    "accuracy_normal": 0.9176258992805756
+  }
+]

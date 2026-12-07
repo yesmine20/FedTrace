@@ -1,0 +1,22 @@
+{
+  "run_id": "20261114_233524_391987_robust_median_tau1.5_gaussian_noise_clinic_3_r1",
+  "started_at": "2026-11-14T22:35:24.391987+00:00",
+  "strategy": "robust_median",
+  "tau": 1.5,
+  "attack": {
+    "type": "gaussian_noise",
+    "clinic_id": "clinic_3",
+    "start_round": 1,
+    "end_round": null,
+    "strength": 5.0
+  },
+  "start_round": 1,
+  "initial_model": null,
+  "hyperparameters": {
+    "n_rounds": 20,
+    "lr": 0.1,
+    "local_epochs": 5,
+    "l2": 0.1,
+    "seed": 42
+  }
+}

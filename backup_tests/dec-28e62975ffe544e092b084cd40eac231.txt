@@ -1,0 +1,1 @@
+Classe prédite : Rheumatoid arthritis (19.9%). Facteurs qui distinguent cette classe de Graves' disease : Anti-Tg (+0.063); Sickness_Duration_Months (-0.035); Fatigue or chronic tiredness (+0.034); MCV (-0.034); General 'unwell' feeling (+0.029). Explication indicative du modèle linéaire, à interpréter par un clinicien.

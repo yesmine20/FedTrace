@@ -1,0 +1,58 @@
+{
+  "measurement": "AuditService.provenance_for_decision (chaîne, poids et explication)",
+  "environment_note": "Temps locaux indicatifs; ils dépendent de la machine et du registre JSONL.",
+  "protocol": {
+    "seed": 42,
+    "epochs": 5,
+    "lr": 0.1,
+    "l2": 0.1,
+    "strategy": "fedavg",
+    "repetitions_per_depth": 20
+  },
+  "results": [
+    {
+      "training_rounds": 1,
+      "provenance_model_levels_including_root": 2,
+      "run_id": "20261129_141109_183358_fedavg",
+      "decision_id": "dec-7d58a9f2511f4c6a851fbabc2476738b",
+      "iterations": 20,
+      "mean_ms": 41.474604996619746,
+      "median_ms": 37.348400001064874,
+      "min_ms": 28.449399978853762,
+      "max_ms": 95.07060001487844
+    },
+    {
+      "training_rounds": 5,
+      "provenance_model_levels_including_root": 6,
+      "run_id": "20261129_141116_154937_fedavg",
+      "decision_id": "dec-060fa3666ac8459686b7c7665229d521",
+      "iterations": 20,
+      "mean_ms": 75.79293499875348,
+      "median_ms": 75.4513000138104,
+      "min_ms": 60.56939999689348,
+      "max_ms": 109.78359999717213
+    },
+    {
+      "training_rounds": 10,
+      "provenance_model_levels_including_root": 11,
+      "run_id": "20261129_141123_611977_fedavg",
+      "decision_id": "dec-a1d725760b7644559261fdf7f31268dc",
+      "iterations": 20,
+      "mean_ms": 148.90788000338944,
+      "median_ms": 149.96300000348128,
+      "min_ms": 108.86479998589493,
+      "max_ms": 212.33639999991283
+    },
+    {
+      "training_rounds": 20,
+      "provenance_model_levels_including_root": 21,
+      "run_id": "20261129_141133_857996_fedavg",
+      "decision_id": "dec-792ebf36396848698a792f1e84b40a41",
+      "iterations": 20,
+      "mean_ms": 274.8874849959975,
+      "median_ms": 247.49614999745972,
+      "min_ms": 220.30939999967813,
+      "max_ms": 534.9904999893624
+    }
+  ]
+}
